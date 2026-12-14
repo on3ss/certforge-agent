@@ -3,6 +3,7 @@
         <encoder>
             <pattern>%d{HH:mm:ss} %-5level %logger{0} - %msg%n</pattern>
         </encoder>
+        <target>System.err</target>
     </appender>
     <root level="INFO">
         <appender-ref ref="console"/>

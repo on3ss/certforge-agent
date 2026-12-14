@@ -1,7 +1,7 @@
 package dev.certforge.agent;
 
 import dev.certforge.agent.crypto.SignatureVerifier;
-import dev.certforge.agent.prompt.FakePrompt;
+import dev.certforge.agent.prompt.SwingPrompt;
 import dev.certforge.agent.prompt.UserPrompt;
 import dev.certforge.agent.token.DssToken;
 import dev.certforge.agent.token.SigningToken;
@@ -18,7 +18,7 @@ public class Agent {
     private static final Logger log = LoggerFactory.getLogger(Agent.class);
 
     static void main() throws GeneralSecurityException {
-        UserPrompt prompt = new FakePrompt(true);
+        UserPrompt prompt = new SwingPrompt();
         // USB token (SoftHSM for now)
         try (SigningToken token = new DssToken(
                 new Pkcs11SignatureToken(library(), prompt::pin, 1351120024))) {
