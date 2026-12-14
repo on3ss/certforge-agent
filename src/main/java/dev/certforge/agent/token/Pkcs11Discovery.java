@@ -96,9 +96,9 @@ public class Pkcs11Discovery {
                     }
 
                     // TODO 3: Check for a corresponding signing private key.
-                    if (!hasSigningKey(p11, session, objectId)) {
-                        continue;
-                    }
+//                    if (!hasSigningKey(p11, session, objectId)) {
+//                        continue;
+//                    }
 
                     found.add(new TokenCertificate(
                             library,
