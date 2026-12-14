@@ -1,3 +1,4 @@
+
 package dev.certforge.agent.ui.swing;
 
 import dev.certforge.agent.prompt.CertificateSelectionPrompt;
@@ -12,6 +13,10 @@ import java.util.Optional;
 public class SwingCertificateSelectionPrompt
         implements CertificateSelectionPrompt {
 
+    private static final int DIALOG_WIDTH = 720;
+    private static final int CARD_HEIGHT = 144;
+    private static final int MAX_VISIBLE_CERTIFICATES = 4;
+
     @Override
     public Optional<TokenCertificate> select(
             List<TokenCertificate> certificates
@@ -19,13 +24,42 @@ public class SwingCertificateSelectionPrompt
         return SwingUi.call(() -> showSelectionDialog(certificates));
     }
 
-    public Optional<TokenCertificate> showSelectionDialog(
+    private Optional<TokenCertificate> showSelectionDialog(
             List<TokenCertificate> certificates
     ) {
         if (certificates == null || certificates.isEmpty()) {
             return Optional.empty();
         }
 
+        JDialog dialog = new JDialog(
+                (Frame) null,
+                "CertForge - Digital Identity",
+                true
+        );
+
+        dialog.setDefaultCloseOperation(
+                WindowConstants.DISPOSE_ON_CLOSE
+        );
+
+        dialog.setResizable(false);
+
+        // Header
+        JLabel title = new JLabel("Choose your digital identity");
+        title.setFont(FontManager.semiBold(21f));
+
+        JLabel description = new JLabel(
+                "Select the identity you want to use to sign this document."
+        );
+        description.setFont(FontManager.regular(14f));
+
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+
+        header.add(title);
+        header.add(Box.createVerticalStrut(12));
+        header.add(description);
+
+        // Certificate list
         JList<TokenCertificate> list = new JList<>(
                 certificates.toArray(TokenCertificate[]::new)
         );
@@ -35,78 +69,109 @@ public class SwingCertificateSelectionPrompt
         );
 
         list.setCellRenderer(new CertificateRenderer());
+        list.setFixedCellHeight(CARD_HEIGHT);
         list.setSelectedIndex(0);
-        list.setFixedCellHeight(-1);
+
+        int visibleCount = Math.min(
+                certificates.size(),
+                MAX_VISIBLE_CERTIFICATES
+        );
 
         JScrollPane scrollPane = new JScrollPane(list);
-        scrollPane.setPreferredSize(new Dimension(620, 330));
-
-        JLabel title = new JLabel("Select signing certificate");
-        title.putClientProperty(
-                "FlatLaf.styleClass", "h2"
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setHorizontalScrollBarPolicy(
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
         );
 
-        JLabel description = new JLabel(
-                "Choose the certificate associated with your signing token."
+        scrollPane.setPreferredSize(new Dimension(
+                DIALOG_WIDTH - 64,
+                visibleCount * CARD_HEIGHT
+        ));
+
+        // Security information
+        JLabel information = new JLabel(
+                "Your private signing key stays on your security token."
         );
 
-        JPanel header = new JPanel();
-        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.add(title);
-        header.add(Box.createVerticalStrut(8));
-        header.add(description);
+        information.setFont(FontManager.regular(12f));
+        information.setIcon(UIManager.getIcon("OptionPane.informationIcon"));
+        information.setIconTextGap(10);
+        information.setForeground(
+                UIManager.getColor("Label.disabledForeground")
+        );
 
+        // Actions
         JButton cancel = new JButton("Cancel");
-        JButton select = new JButton("Continue");
+        cancel.setFont(FontManager.medium(13f));
+        cancel.setPreferredSize(new Dimension(105, 38));
 
-        select.putClientProperty(
+        JButton continueButton = new JButton("Continue");
+        continueButton.setFont(FontManager.semiBold(13f));
+        continueButton.setPreferredSize(new Dimension(125, 38));
+
+        continueButton.putClientProperty(
                 "JButton.buttonType", "default"
         );
 
-        JPanel actions = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT)
-        );
+        TokenCertificate[] selected = {null};
 
-        actions.add(cancel);
-        actions.add(select);
+        continueButton.addActionListener(e -> {
+            TokenCertificate certificate = list.getSelectedValue();
 
-        JDialog dialog = new JDialog(
-                (Frame) null,
-                "CertForge - Certificates",
-                true
-        );
+            if (certificate == null) {
+                return;
+            }
 
-        dialog.setDefaultCloseOperation(
-                WindowConstants.DISPOSE_ON_CLOSE
-        );
+            try {
+                certificate.certificate().checkValidity();
+            } catch (Exception exception) {
+                JOptionPane.showMessageDialog(
+                        dialog,
+                        "This certificate is not currently valid. "
+                                + "Please choose another identity.",
+                        "Identity unavailable",
+                        JOptionPane.WARNING_MESSAGE
+                );
+                return;
+            }
 
-        final TokenCertificate[] result = {null};
-
-        select.addActionListener(e -> {
-            result[0] = list.getSelectedValue();
+            selected[0] = certificate;
             dialog.dispose();
         });
 
         cancel.addActionListener(e -> dialog.dispose());
 
-        list.addListSelectionListener(e -> {
-            select.setEnabled(list.getSelectedValue() != null);
-        });
+        JPanel actions = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, 10, 0)
+        );
 
-        JPanel root = new JPanel(new BorderLayout(16, 16));
-        root.setBorder(new EmptyBorder(24, 24, 20, 24));
+        actions.add(cancel);
+        actions.add(continueButton);
+
+        // Main layout
+        JPanel center = new JPanel(new BorderLayout(0, 18));
+        center.add(scrollPane, BorderLayout.CENTER);
+        center.add(information, BorderLayout.SOUTH);
+
+        JPanel root = new JPanel(new BorderLayout(0, 28));
+        root.setBorder(new EmptyBorder(32, 32, 28, 32));
 
         root.add(header, BorderLayout.NORTH);
-        root.add(scrollPane, BorderLayout.CENTER);
+        root.add(center, BorderLayout.CENTER);
         root.add(actions, BorderLayout.SOUTH);
 
         dialog.setContentPane(root);
-        dialog.getRootPane().setDefaultButton(select);
+        dialog.getRootPane().setDefaultButton(continueButton);
+
+        dialog.setMinimumSize(new Dimension(
+                DIALOG_WIDTH,
+                440
+        ));
+
         dialog.pack();
-        dialog.setMinimumSize(new Dimension(650, 400));
         dialog.setLocationRelativeTo(null);
         dialog.setVisible(true);
 
-        return Optional.ofNullable(result[0]);
+        return Optional.ofNullable(selected[0]);
     }
 }
