@@ -71,18 +71,19 @@ public class Agent {
                 )
         )) {
 
-            roundTrip(token, prompt, selected.certificate());
+            roundTrip(token, prompt, selected);
         }
     }
 
     private static void roundTrip(
             SigningToken token,
             UserPrompt prompt,
-            X509Certificate certificate
+            TokenCertificate selected
     ) throws GeneralSecurityException {
 
-        if (!prompt.confirm("Sign using:\n" +
-                certificate.getSubjectX500Principal())) {
+        X509Certificate certificate = selected.certificate();
+
+        if (!prompt.confirm(selected)) {
             log.info("Signing cancelled");
             return;
         }

@@ -1,5 +1,7 @@
 package dev.certforge.agent.prompt;
 
+import dev.certforge.agent.token.TokenCertificate;
+
 public class FakePrompt implements UserPrompt {
 
     private final boolean confirmed;
@@ -14,7 +16,7 @@ public class FakePrompt implements UserPrompt {
     }
 
     @Override
-    public boolean confirm(String message) {
-        return this.confirmed;
+    public boolean confirm(TokenCertificate certificate) {
+        return confirmed;
     }
 }

@@ -1,4 +1,3 @@
-
 package dev.certforge.agent.ui.swing;
 
 import dev.certforge.agent.token.TokenCertificate;
@@ -9,48 +8,61 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.security.cert.X509Certificate;
-import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Date;
 
-public final class CertificateRenderer
-        extends JPanel implements ListCellRenderer<TokenCertificate> {
+public final class CertificateRenderer extends RoundedPanel
+        implements ListCellRenderer<TokenCertificate> {
 
-    private final JLabel name = new JLabel();
-    private final JLabel status = new JLabel();
-    private final JLabel token = new JLabel();
-    private final JLabel issuer = new JLabel();
-    private final JLabel expiry = new JLabel();
+    private static final int CORNER_RADIUS = 12;
+    private static final int EXPIRING_SOON_DAYS = 30;
 
-    private final DateTimeFormatter dateFormat =
-            DateTimeFormatter.ofPattern("dd MMM yyyy")
-                    .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("dd MMM yyyy");
+
+    private final JLabel nameLabel = new JLabel();
+    private final JLabel statusLabel = new JLabel();
+    private final JLabel tokenLabel = new JLabel();
+    private final JLabel issuerLabel = new JLabel();
+    private final JLabel expiryLabel = new JLabel();
 
     public CertificateRenderer() {
-        setLayout(new BorderLayout(12, 14));
-        setBorder(new EmptyBorder(18, 18, 18, 18));
+        super(new BorderLayout(12, 14), CORNER_RADIUS);
 
-        name.setFont(FontManager.semiBold(15f));
-        status.setFont(FontManager.medium(12f));
+        setOpaque(false);
+        setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        token.setFont(FontManager.regular(13f));
-        issuer.setFont(FontManager.regular(13f));
-        expiry.setFont(FontManager.regular(13f));
+        configureLabels();
+        buildLayout();
+    }
 
+    private void configureLabels() {
+        nameLabel.setFont(FontManager.semiBold(14f));
+        statusLabel.setFont(FontManager.medium(12f));
+
+        tokenLabel.setFont(FontManager.regular(12f));
+        issuerLabel.setFont(FontManager.regular(12f));
+        expiryLabel.setFont(FontManager.regular(12f));
+    }
+
+    private void buildLayout() {
         JPanel header = new JPanel(new BorderLayout(8, 0));
         header.setOpaque(false);
 
-        header.add(name, BorderLayout.CENTER);
-        header.add(status, BorderLayout.EAST);
+        header.add(nameLabel, BorderLayout.CENTER);
+        header.add(statusLabel, BorderLayout.EAST);
 
-        JPanel details = new JPanel(
-                new GridLayout(0, 1, 0, 9)
-        );
+        JPanel details = new JPanel();
         details.setOpaque(false);
+        details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
 
-        details.add(token);
-        details.add(issuer);
-        details.add(expiry);
+        details.add(tokenLabel);
+        details.add(Box.createVerticalStrut(6));
+        details.add(issuerLabel);
+        details.add(Box.createVerticalStrut(6));
+        details.add(expiryLabel);
 
         add(header, BorderLayout.NORTH);
         add(details, BorderLayout.CENTER);
@@ -61,100 +73,154 @@ public final class CertificateRenderer
             JList<? extends TokenCertificate> list,
             TokenCertificate value,
             int index,
-            boolean selected,
-            boolean focused
+            boolean isSelected,
+            boolean cellHasFocus
     ) {
         X509Certificate certificate = value.certificate();
 
-        String commonName = commonName(
-                certificate.getSubjectX500Principal().getName()
+        boolean valid = isCurrentlyValid(certificate);
+        boolean expiringSoon = isExpiringSoon(certificate);
+
+        nameLabel.setText(commonName(certificate.getSubjectX500Principal().getName()));
+
+        tokenLabel.setText("USB token: " + value.tokenLabel());
+
+        issuerLabel.setText(
+                "Issued by: " +
+                        commonName(certificate.getIssuerX500Principal().getName())
         );
 
-        String issuerName = commonName(
-                certificate.getIssuerX500Principal().getName()
+        expiryLabel.setText(
+                "Valid until: " + formatDate(certificate.getNotAfter())
         );
 
-        Instant now = Instant.now();
-        Instant notBefore = certificate.getNotBefore().toInstant();
-        Instant notAfter = certificate.getNotAfter().toInstant();
+        statusLabel.setText(getStatusText(valid, expiringSoon));
+        statusLabel.setForeground(getStatusColor(valid, expiringSoon));
 
-        boolean expired = now.isAfter(notAfter);
-        boolean notYetValid = now.isBefore(notBefore);
-        boolean expiringSoon = !expired && !notYetValid
-                && notAfter.isBefore(now.plusSeconds(30L * 86400));
-
-        String validity;
-        Color statusColor;
-
-        if (expired) {
-            validity = "Expired";
-            statusColor = new Color(220, 65, 65);
-        } else if (notYetValid) {
-            validity = "Not yet valid";
-            statusColor = new Color(210, 140, 35);
-        } else if (expiringSoon) {
-            validity = "Expires soon";
-            statusColor = new Color(210, 140, 35);
-        } else {
-            validity = "Valid";
-            statusColor = new Color(40, 160, 100);
-        }
-
-        name.setText(commonName);
-
-        status.setText("  " + validity + "  ");
-        status.setForeground(selected
-                ? list.getSelectionForeground()
-                : statusColor);
-
-        token.setText("USB token: " + value.tokenLabel());
-        issuer.setText("Issued by: " + issuerName);
-        expiry.setText("Valid until: "
-                + dateFormat.format(notAfter));
-
-        Color foreground = selected
-                ? list.getSelectionForeground()
-                : list.getForeground();
-
-        Color background = selected
+        Color background = isSelected
                 ? list.getSelectionBackground()
                 : list.getBackground();
 
+        Color foreground = isSelected
+                ? list.getSelectionForeground()
+                : list.getForeground();
+
         setBackground(background);
 
-        name.setForeground(foreground);
-        token.setForeground(foreground);
-        issuer.setForeground(foreground);
-        expiry.setForeground(foreground);
+        nameLabel.setForeground(foreground);
+
+        Color detailForeground = isSelected
+                ? foreground
+                : UIManager.getColor("Label.disabledForeground");
+
+        if (detailForeground == null) {
+            detailForeground = foreground;
+        }
+
+        tokenLabel.setForeground(detailForeground);
+        issuerLabel.setForeground(detailForeground);
+        expiryLabel.setForeground(detailForeground);
+
+        Color borderColor = isSelected
+                ? UIManager.getColor("Component.focusColor")
+                : UIManager.getColor("Component.borderColor");
+
+        if (borderColor == null) {
+            borderColor = foreground;
+        }
 
         setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(
-                        selected
-                                ? UIManager.getColor("Component.focusColor")
-                                : UIManager.getColor("Component.borderColor")
-                ),
-                new EmptyBorder(17, 17, 17, 17)
+                new FlatRoundedBorder(borderColor, CORNER_RADIUS),
+                new EmptyBorder(12, 12, 12, 12)
         ));
-
-        setToolTipText(
-                "Token serial: " + value.tokenSerial()
-        );
 
         return this;
     }
 
-    private String commonName(String distinguishedName) {
+    private boolean isCurrentlyValid(X509Certificate certificate) {
         try {
-            LdapName name = new LdapName(distinguishedName);
+            certificate.checkValidity();
+            return true;
+        } catch (Exception exception) {
+            return false;
+        }
+    }
 
-            for (Rdn rdn : name.getRdns()) {
+    private boolean isExpiringSoon(X509Certificate certificate) {
+        if (!isCurrentlyValid(certificate)) {
+            return false;
+        }
+
+        LocalDate expiryDate = certificate.getNotAfter()
+                .toInstant()
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate();
+
+        LocalDate today = LocalDate.now();
+
+        long daysUntilExpiry = today.until(expiryDate).getDays();
+
+        return daysUntilExpiry >= 0
+                && daysUntilExpiry <= EXPIRING_SOON_DAYS;
+    }
+
+    private String getStatusText(
+            boolean valid,
+            boolean expiringSoon
+    ) {
+        if (!valid) {
+            return "Invalid";
+        }
+
+        if (expiringSoon) {
+            return "Expires soon";
+        }
+
+        return "Valid";
+    }
+
+    private Color getStatusColor(
+            boolean valid,
+            boolean expiringSoon
+    ) {
+        if (!valid) {
+            Color color = UIManager.getColor("Actions.Red");
+            return color != null ? color : new Color(210, 70, 70);
+        }
+
+        if (expiringSoon) {
+            Color color = UIManager.getColor("Actions.Yellow");
+            return color != null ? color : new Color(190, 140, 30);
+        }
+
+        Color color = UIManager.getColor("Actions.Green");
+        return color != null ? color : new Color(45, 150, 90);
+    }
+
+    private String formatDate(Date date) {
+        return date.toInstant()
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+                .format(DATE_FORMAT);
+    }
+
+    public static String commonName(String distinguishedName) {
+        if (distinguishedName == null || distinguishedName.isBlank()) {
+            return "Unknown";
+        }
+
+        try {
+            LdapName ldapName = new LdapName(distinguishedName);
+
+            for (Rdn rdn : ldapName.getRdns()) {
                 if ("CN".equalsIgnoreCase(rdn.getType())) {
                     return String.valueOf(rdn.getValue());
                 }
             }
         } catch (Exception ignored) {
+            // Fall through to the original distinguished name.
         }
 
-        return "Unknown identity";
+        return distinguishedName;
     }
 }

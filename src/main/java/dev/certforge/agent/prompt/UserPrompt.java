@@ -1,7 +1,11 @@
+
 package dev.certforge.agent.prompt;
 
-public interface UserPrompt {
-    public char[] pin();
+import dev.certforge.agent.token.TokenCertificate;
 
-    public boolean confirm(String message);
+public interface UserPrompt {
+
+    char[] pin();
+
+    boolean confirm(TokenCertificate certificate);
 }
