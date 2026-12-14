@@ -1,31 +1,29 @@
+
 package dev.certforge.agent.ui.swing;
 
-import com.formdev.flatlaf.FlatDarkLaf;
-import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.FlatDarculaLaf;
+import com.formdev.flatlaf.FlatIntelliJLaf;
 
-import javax.swing.UIManager;
-import java.awt.Font;
+import javax.swing.*;
+import java.awt.*;
 
 public final class CertForgeTheme {
 
-    private CertForgeTheme() {
-    }
+    private CertForgeTheme() {}
 
     public static void initialize() {
 
-        String theme = System.getProperty(
+        String preference = System.getProperty(
                 "certforge.theme", "system"
-        );
+        ).toLowerCase();
 
-        boolean dark = switch (theme.toLowerCase()) {
-            case "dark" -> true;
-            case "light" -> false;
-            default -> isSystemDark();
+        boolean installed = switch (preference) {
+            case "dark" -> FlatDarculaLaf.setup();
+            case "light", "system" -> FlatIntelliJLaf.setup();
+            default -> throw new IllegalArgumentException(
+                    "Unsupported theme: " + preference
+            );
         };
-
-        boolean installed = dark
-                ? FlatDarkLaf.setup()
-                : FlatLightLaf.setup();
 
         if (!installed) {
             throw new IllegalStateException(
@@ -33,22 +31,24 @@ public final class CertForgeTheme {
             );
         }
 
+        configureAppearance();
+    }
+
+    private static void configureAppearance() {
+
         FontManager.initialize();
 
         Font regular = FontManager.regular(13f);
         Font medium = FontManager.medium(13f);
         Font semiBold = FontManager.semiBold(13f);
-        Font bold = FontManager.bold(15f);
 
         UIManager.put("defaultFont", regular);
 
         UIManager.put("Label.font", regular);
         UIManager.put("Button.font", medium);
-
         UIManager.put("TextField.font", regular);
         UIManager.put("PasswordField.font", regular);
         UIManager.put("TextArea.font", regular);
-
         UIManager.put("ComboBox.font", regular);
         UIManager.put("List.font", regular);
 
@@ -57,12 +57,9 @@ public final class CertForgeTheme {
 
         UIManager.put("OptionPane.messageFont", regular);
         UIManager.put("OptionPane.buttonFont", medium);
-        UIManager.put("OptionPane.titleFont", bold);
-    }
 
-    private static boolean isSystemDark() {
-        return "dark".equalsIgnoreCase(
-                System.getProperty("certforge.systemTheme", "light")
-        );
+        UIManager.put("Component.arc", 10);
+        UIManager.put("Button.arc", 10);
+        UIManager.put("TextComponent.arc", 8);
     }
 }

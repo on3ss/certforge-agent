@@ -27,10 +27,7 @@ public class SwingPrompt implements UserPrompt {
                 Dialog.ModalityType.APPLICATION_MODAL
         );
 
-        dialog.setDefaultCloseOperation(
-                WindowConstants.DISPOSE_ON_CLOSE
-        );
-
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         dialog.setResizable(false);
 
         // Main container
@@ -40,6 +37,7 @@ public class SwingPrompt implements UserPrompt {
         // Header
         JLabel title = new JLabel("Confirm signing operation");
         title.setFont(FontManager.semiBold(17f));
+        title.setHorizontalAlignment(SwingConstants.LEFT);
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         // Message
@@ -51,8 +49,9 @@ public class SwingPrompt implements UserPrompt {
         details.setLineWrap(true);
         details.setWrapStyleWord(true);
         details.setBorder(null);
-        details.setRows(3);
-        details.setColumns(42);
+        details.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Let the text area size itself from the message or give it a fixed preferred width:
+        details.setPreferredSize(new Dimension(420, 60));
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -62,16 +61,16 @@ public class SwingPrompt implements UserPrompt {
         content.add(Box.createVerticalStrut(16));
         content.add(details);
 
+        // Make sure the strut also uses LEFT_ALIGNMENT
+        // (or simply use Box.createRigidArea and set its alignment)
+
         // Actions
         JButton cancel = new JButton("Cancel");
         cancel.setFont(FontManager.medium(13f));
 
         JButton confirm = new JButton("Sign");
         confirm.setFont(FontManager.semiBold(13f));
-
-        confirm.putClientProperty(
-                "JButton.buttonType", "default"
-        );
+        confirm.putClientProperty("JButton.buttonType", "default");
 
         boolean[] approved = {false};
 
@@ -82,10 +81,7 @@ public class SwingPrompt implements UserPrompt {
             dialog.dispose();
         });
 
-        JPanel actions = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 8, 0)
-        );
-
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.add(cancel);
         actions.add(confirm);
 
@@ -98,7 +94,6 @@ public class SwingPrompt implements UserPrompt {
         dialog.pack();
         dialog.setMinimumSize(new Dimension(440, dialog.getHeight()));
         dialog.setLocationRelativeTo(owner);
-
         dialog.setVisible(true);
 
         return approved[0];
