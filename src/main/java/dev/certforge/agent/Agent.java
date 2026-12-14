@@ -2,15 +2,16 @@
 package dev.certforge.agent;
 
 import dev.certforge.agent.crypto.SignatureVerifier;
-import dev.certforge.agent.prompt.SwingPrompt;
-import dev.certforge.agent.prompt.UserPrompt;
 import dev.certforge.agent.prompt.CertificateSelectionPrompt;
-import dev.certforge.agent.prompt.SwingCertificateSelectionPrompt;
+import dev.certforge.agent.prompt.UserPrompt;
 import dev.certforge.agent.token.DssToken;
 import dev.certforge.agent.token.Pkcs11Discovery;
 import dev.certforge.agent.token.SigningToken;
 import dev.certforge.agent.token.TokenCertificate;
 
+import dev.certforge.agent.ui.swing.CertForgeTheme;
+import dev.certforge.agent.ui.swing.SwingCertificateSelectionPrompt;
+import dev.certforge.agent.ui.swing.SwingPrompt;
 import eu.europa.esig.dss.token.Pkcs11SignatureToken;
 
 import org.slf4j.Logger;
@@ -28,6 +29,7 @@ public class Agent {
     private static final Logger log = LoggerFactory.getLogger(Agent.class);
 
     static void main() throws Exception {
+        CertForgeTheme.initialize();
 
         UserPrompt prompt = new SwingPrompt();
 
