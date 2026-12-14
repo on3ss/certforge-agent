@@ -12,8 +12,6 @@ public class Agent {
     private static final Logger log = LoggerFactory.getLogger(Agent.class);
 
     public static void main() throws GeneralSecurityException, IOException {
-//        new AgentServer().start();
-
         UserPrompt prompt = new FakePrompt(true);
         // USB token (SoftHSM for now)
         try (SigningToken token = new DssToken(
