@@ -1,3 +1,5 @@
+package dev.certforge.agent.token;
+
 import java.security.cert.X509Certificate;
 import java.util.List;
 

@@ -1,3 +1,5 @@
+package dev.certforge.agent.token;
+
 import eu.europa.esig.dss.enumerations.DigestAlgorithm;
 import eu.europa.esig.dss.enumerations.KeyUsageBit;
 import eu.europa.esig.dss.model.Digest;

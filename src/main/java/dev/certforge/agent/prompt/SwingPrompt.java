@@ -1,3 +1,5 @@
+package dev.certforge.agent.prompt;
+
 import javax.swing.*;
 
 public class SwingPrompt implements UserPrompt {

@@ -1,8 +1,14 @@
+package dev.certforge.agent;
+
+import dev.certforge.agent.crypto.SignatureVerifier;
+import dev.certforge.agent.prompt.FakePrompt;
+import dev.certforge.agent.prompt.UserPrompt;
+import dev.certforge.agent.token.DssToken;
+import dev.certforge.agent.token.SigningToken;
 import eu.europa.esig.dss.token.Pkcs11SignatureToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -11,7 +17,7 @@ import java.security.cert.X509Certificate;
 public class Agent {
     private static final Logger log = LoggerFactory.getLogger(Agent.class);
 
-    public static void main() throws GeneralSecurityException, IOException {
+    static void main() throws GeneralSecurityException {
         UserPrompt prompt = new FakePrompt(true);
         // USB token (SoftHSM for now)
         try (SigningToken token = new DssToken(

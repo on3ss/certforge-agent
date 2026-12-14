@@ -1,8 +1,10 @@
+package dev.certforge.agent.prompt;
+
 public class FakePrompt implements UserPrompt {
 
     private final boolean confirmed;
 
-    FakePrompt(boolean confirmed) {
+    public FakePrompt(boolean confirmed) {
         this.confirmed = confirmed;
     }
 
