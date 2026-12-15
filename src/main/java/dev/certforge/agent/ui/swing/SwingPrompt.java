@@ -350,4 +350,69 @@ public class SwingPrompt implements UserPrompt {
                 Math.min(255, base.getBlue() + 12)
         );
     }
+
+    @Override
+    public boolean confirmFinalPinAttempt(TokenCertificate token) {
+        return SwingUi.call(() -> showFinalPinAttempt(token));
+    }
+
+    private boolean showFinalPinAttempt(TokenCertificate token) {
+
+        String tokenName = token.tokenLabel();
+
+        String message = """
+                <html>
+                <div style='width: 340px;'>
+                    <b>This is the final PIN attempt.</b>
+                    <br><br>
+                    Entering an incorrect PIN may permanently lock
+                    the token until it is unlocked through the
+                    token issuer's procedure.
+                    <br><br>
+                    Token: <b>%s</b>
+                    <br><br>
+                    Do you want to continue?
+                </div>
+                </html>
+                """.formatted(
+                escapeHtml(tokenName)
+        );
+
+        int result = JOptionPane.showConfirmDialog(
+                null,
+                message,
+                "CertForge - Final PIN Attempt",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        return result == JOptionPane.YES_OPTION;
+    }
+
+    @Override
+    public void showError(String message) {
+        SwingUi.call(() -> {
+            showErrorDialog(message);
+            return null;
+        });
+    }
+
+    private void showErrorDialog(String message) {
+
+        JOptionPane.showMessageDialog(
+                null,
+                message,
+                "CertForge - Authentication Error",
+                JOptionPane.ERROR_MESSAGE
+        );
+    }
+
+    private String escapeHtml(String value) {
+        return value
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
 }

@@ -100,12 +100,6 @@ public final class PinDialog extends JDialog {
         PinDialog dialog = new PinDialog(owner);
         dialog.setVisible(true);
 
-        if (dialog.result == null) {
-            throw new IllegalStateException(
-                    "PIN entry cancelled"
-            );
-        }
-
         return dialog.result;
     }
 }

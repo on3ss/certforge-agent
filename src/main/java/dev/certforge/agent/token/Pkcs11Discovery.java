@@ -19,15 +19,7 @@ public class Pkcs11Discovery {
 
         List<TokenCertificate> found = new ArrayList<>();
 
-        CK_C_INITIALIZE_ARGS init = new CK_C_INITIALIZE_ARGS();
-        init.flags = CKF_OS_LOCKING_OK;
-
-        PKCS11 p11 = PKCS11.getInstance(
-                library,
-                "C_GetFunctionList",
-                init,
-                false
-        );
+        PKCS11 p11 = open(library);
 
         CertificateFactory certificateFactory =
                 CertificateFactory.getInstance("X.509");
@@ -36,10 +28,11 @@ public class Pkcs11Discovery {
 
             CK_TOKEN_INFO info = p11.C_GetTokenInfo(slot);
 
-            // TODO 1: Skip uninitialized tokens.
             if ((info.flags & CKF_TOKEN_INITIALIZED) == 0) {
                 continue;
             }
+
+            PinState pinState = resolvePinState(info.flags);
 
             String tokenLabel = decode(info.label);
             String tokenSerial = decode(info.serialNumber);
@@ -103,7 +96,8 @@ public class Pkcs11Discovery {
                             tokenLabel,
                             tokenSerial,
                             HexFormat.of().formatHex(objectId),
-                            certificate
+                            certificate,
+                            pinState
                     ));
                 }
 
@@ -113,6 +107,41 @@ public class Pkcs11Discovery {
         }
 
         return found;
+    }
+
+    public PinState readPinState(String library, long slotId) throws Exception {
+        PKCS11 p11 = open(library);
+        CK_TOKEN_INFO info = p11.C_GetTokenInfo(slotId);
+
+        return resolvePinState(info.flags);
+    }
+
+    private PinState resolvePinState(long flags) {
+        if ((flags & CKF_USER_PIN_LOCKED) != 0) {
+            return PinState.PIN_LOCKED;
+        }
+
+        if ((flags & CKF_USER_PIN_FINAL_TRY) != 0) {
+            return PinState.PIN_FINAL_TRY;
+        }
+
+        if ((flags & CKF_USER_PIN_COUNT_LOW) != 0) {
+            return PinState.PIN_COUNT_LOW;
+        }
+
+        return PinState.PIN_OK;
+    }
+
+    private PKCS11 open(String library) throws Exception {
+        CK_C_INITIALIZE_ARGS init = new CK_C_INITIALIZE_ARGS();
+        init.flags = CKF_OS_LOCKING_OK;
+
+        return PKCS11.getInstance(
+                library,
+                "C_GetFunctionList",
+                init,
+                false
+        );
     }
 
     private List<Long> findObjects(

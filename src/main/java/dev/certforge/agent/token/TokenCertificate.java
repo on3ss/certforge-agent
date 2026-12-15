@@ -8,6 +8,7 @@ public record TokenCertificate(
         String tokenLabel,
         String tokenSerial,
         String objectId,
-        X509Certificate certificate
+        X509Certificate certificate,
+        PinState pinState
 ) {
 }

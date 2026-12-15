@@ -4,10 +4,7 @@ package dev.certforge.agent;
 import dev.certforge.agent.crypto.SignatureVerifier;
 import dev.certforge.agent.prompt.CertificateSelectionPrompt;
 import dev.certforge.agent.prompt.UserPrompt;
-import dev.certforge.agent.token.DssToken;
-import dev.certforge.agent.token.Pkcs11Discovery;
-import dev.certforge.agent.token.SigningToken;
-import dev.certforge.agent.token.TokenCertificate;
+import dev.certforge.agent.token.*;
 
 import dev.certforge.agent.ui.swing.CertForgeTheme;
 import dev.certforge.agent.ui.swing.SwingCertificateSelectionPrompt;
@@ -68,10 +65,12 @@ public class Agent {
                         library,
                         prompt::pin,
                         (int) selected.slotId()
-                )
+                ),
+                () -> discovery.readPinState(library, selected.slotId())
         )) {
-
             roundTrip(token, prompt, selected);
+        } catch (TokenAuthenticationException e) {
+            prompt.showError(e.getMessage());
         }
     }
 
