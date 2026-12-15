@@ -113,6 +113,7 @@ src/test/           fakes and SoftHSM2 tests
 - Slow PKCS#11 work must stay off the Swing event thread.
 - Keep Swing in `ui/swing`, DSS and PKCS#11 in `token`.
 - Initialise FlatLaf before creating components; load fonts through `FontManager`.
+- Keep shared Swing colors, spacing, typography and component styles in `SwingDesignSystem`.
 
 ## 9. Current scope
 

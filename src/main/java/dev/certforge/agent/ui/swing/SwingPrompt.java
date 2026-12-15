@@ -48,12 +48,12 @@ public class SwingPrompt implements UserPrompt {
 
         // Header
         JLabel title = new JLabel("Review and sign");
-        title.setFont(FontManager.semiBold(19f));
+        title.setFont(FontManager.semiBold(SwingDesignSystem.FONT_TITLE));
 
         JLabel description = new JLabel(
                 "Confirm that this is the identity you want to use."
         );
-        description.setFont(FontManager.regular(12f));
+        description.setFont(FontManager.regular(SwingDesignSystem.FONT_BODY));
 
         JPanel header = new JPanel(
                 new BorderLayout(0, 7)
@@ -70,7 +70,7 @@ public class SwingPrompt implements UserPrompt {
                 "Your private signing key stays on your security token."
         );
 
-        securityNote.setFont(FontManager.regular(11f));
+        securityNote.setFont(FontManager.regular(SwingDesignSystem.FONT_LABEL));
         securityNote.setForeground(
                 UIManager.getColor("Label.disabledForeground")
         );
@@ -84,15 +84,9 @@ public class SwingPrompt implements UserPrompt {
         center.add(securityNote, BorderLayout.SOUTH);
 
         // Actions
-        JButton cancel = new JButton("Cancel");
-        cancel.setFont(FontManager.medium(12f));
+        JButton cancel = SwingDesignSystem.secondaryButton("Cancel");
 
-        JButton sign = new JButton("Sign");
-        sign.setFont(FontManager.semiBold(12f));
-
-        sign.putClientProperty(
-                "JButton.buttonType", "default"
-        );
+        JButton sign = SwingDesignSystem.primaryButton("Sign");
 
         boolean certificateValid =
                 isCertificateDateValid(certificate);
@@ -158,15 +152,9 @@ public class SwingPrompt implements UserPrompt {
                 new BorderLayout(0, 13)
         );
 
-        card.setBackground(cardSurface());
+        card.setBackground(SwingDesignSystem.cardSurface());
 
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new FlatRoundedBorder(
-                        UIManager.getColor("Component.borderColor"),
-                        12
-                ),
-                new EmptyBorder(15, 16, 15, 16)
-        ));
+        card.setBorder(SwingDesignSystem.cardBorder(SwingDesignSystem.SPACE_4));
 
         // Identity heading
         String subject = certificate
@@ -177,13 +165,13 @@ public class SwingPrompt implements UserPrompt {
                 CertificateRenderer.commonName(subject)
         );
 
-        name.setFont(FontManager.semiBold(15f));
+        name.setFont(FontManager.semiBold(SwingDesignSystem.FONT_HEADING));
 
         JLabel subtitle = new JLabel(
                 "Your digital signing identity"
         );
 
-        subtitle.setFont(FontManager.regular(11f));
+        subtitle.setFont(FontManager.regular(SwingDesignSystem.FONT_LABEL));
         subtitle.setForeground(
                 UIManager.getColor("Label.disabledForeground")
         );
@@ -202,7 +190,7 @@ public class SwingPrompt implements UserPrompt {
                 getValidityStatus(certificate)
         );
 
-        status.setFont(FontManager.medium(11f));
+        status.setFont(FontManager.medium(SwingDesignSystem.FONT_LABEL));
         status.setForeground(
                 getValidityColor(certificate)
         );
@@ -274,7 +262,7 @@ public class SwingPrompt implements UserPrompt {
         JLabel labelComponent = new JLabel(label);
 
         labelComponent.setFont(
-                FontManager.regular(12f)
+                FontManager.regular(SwingDesignSystem.FONT_DETAIL)
         );
 
         labelComponent.setForeground(
@@ -292,7 +280,7 @@ public class SwingPrompt implements UserPrompt {
         JLabel valueComponent = new JLabel(value);
 
         valueComponent.setFont(
-                FontManager.medium(12f)
+                FontManager.medium(SwingDesignSystem.FONT_DETAIL)
         );
 
         panel.add(valueComponent, gbc);
@@ -340,15 +328,6 @@ public class SwingPrompt implements UserPrompt {
     private static Color dialogBackground() {
         Color base = UIManager.getColor("Panel.background");
         return base != null ? base : new Color(60, 63, 65);
-    }
-
-    private static Color cardSurface() {
-        Color base = dialogBackground();
-        return new Color(
-                Math.min(255, base.getRed() + 12),
-                Math.min(255, base.getGreen() + 12),
-                Math.min(255, base.getBlue() + 12)
-        );
     }
 
     @Override

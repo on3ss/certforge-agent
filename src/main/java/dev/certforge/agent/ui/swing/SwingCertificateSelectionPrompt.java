@@ -52,7 +52,7 @@ public class SwingCertificateSelectionPrompt
                         : "No signing identity available"
         );
 
-        title.setFont(FontManager.semiBold(21f));
+        title.setFont(FontManager.semiBold(SwingDesignSystem.FONT_TITLE));
 
         JLabel description = new JLabel(
                 hasCertificates
@@ -60,7 +60,7 @@ public class SwingCertificateSelectionPrompt
                         : "Connect a security token containing a signing certificate to continue."
         );
 
-        description.setFont(FontManager.regular(14f));
+        description.setFont(FontManager.regular(SwingDesignSystem.FONT_BODY));
 
         JPanel header = new JPanel();
         header.setOpaque(false);
@@ -139,18 +139,11 @@ public class SwingCertificateSelectionPrompt
         }
 
         // Actions
-        JButton cancel = new JButton("Cancel");
-        cancel.setFont(FontManager.medium(13f));
+        JButton cancel = SwingDesignSystem.secondaryButton("Cancel");
         cancel.setPreferredSize(new Dimension(105, 38));
 
-        JButton continueButton = new JButton("Continue");
-        continueButton.setFont(FontManager.semiBold(13f));
+        JButton continueButton = SwingDesignSystem.primaryButton("Continue");
         continueButton.setPreferredSize(new Dimension(125, 38));
-
-        continueButton.putClientProperty(
-                "JButton.buttonType",
-                "default"
-        );
 
         continueButton.setEnabled(hasCertificates);
 
@@ -243,7 +236,7 @@ public class SwingCertificateSelectionPrompt
         JLabel title = new JLabel(
                 "No signing certificates found"
         );
-        title.setFont(FontManager.semiBold(14f));
+        title.setFont(FontManager.semiBold(SwingDesignSystem.FONT_DETAIL));
 
         JLabel description = new JLabel(
                 "<html><div style='text-align:center;width:340px;'>"
@@ -254,7 +247,7 @@ public class SwingCertificateSelectionPrompt
                         + "after connecting your token."
                         + "</div></html>"
         );
-        description.setFont(FontManager.regular(12f));
+        description.setFont(FontManager.regular(SwingDesignSystem.FONT_DETAIL));
 
         Color secondary = UIManager.getColor(
                 "Label.disabledForeground"
@@ -280,26 +273,10 @@ public class SwingCertificateSelectionPrompt
 
         // Card
         JPanel card = new JPanel(new GridBagLayout());
-        card.setBackground(cardSurface());
+        card.setBackground(SwingDesignSystem.cardSurface());
         card.setOpaque(true);
 
-        Color borderColor = UIManager.getColor(
-                "Component.borderColor"
-        );
-
-        if (borderColor == null) {
-            borderColor = UIManager.getColor(
-                    "Separator.foreground"
-            );
-        }
-
-        card.setBorder(BorderFactory.createCompoundBorder(
-                new FlatRoundedBorder(
-                        borderColor,
-                        12
-                ),
-                new EmptyBorder(22, 20, 22, 20)
-        ));
+        card.setBorder(SwingDesignSystem.cardBorder(20));
 
         card.add(content);
 
@@ -311,27 +288,12 @@ public class SwingCertificateSelectionPrompt
         return wrapper;
     }
 
-    private static Color cardSurface() {
-        Color base = UIManager.getColor("Panel.background");
-
-        if (base == null) {
-            base = new Color(60, 63, 65);
-        }
-
-        return new Color(
-                Math.min(255, base.getRed() + 12),
-                Math.min(255, base.getGreen() + 12),
-                Math.min(255, base.getBlue() + 12)
-        );
-    }
-
-
     private JLabel createSecurityInformation() {
         JLabel information = new JLabel(
                 "Your private signing key stays on your security token."
         );
 
-        information.setFont(FontManager.regular(12f));
+        information.setFont(FontManager.regular(SwingDesignSystem.FONT_DETAIL));
         information.setIcon(
                 UIManager.getIcon("OptionPane.informationIcon")
         );

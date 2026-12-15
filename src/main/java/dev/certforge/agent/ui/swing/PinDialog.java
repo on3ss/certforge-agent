@@ -22,17 +22,17 @@ public final class PinDialog extends JDialog {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(false);
 
-        JPanel root = new JPanel(new BorderLayout(16, 20));
-        root.setBorder(new EmptyBorder(24, 24, 20, 24));
+        JPanel root = new JPanel(new BorderLayout(SwingDesignSystem.SPACE_4, SwingDesignSystem.SPACE_5));
+        root.setBorder(new EmptyBorder(SwingDesignSystem.SPACE_5, SwingDesignSystem.SPACE_5,
+                SwingDesignSystem.SPACE_4, SwingDesignSystem.SPACE_5));
 
         // Header
-        JLabel title = new JLabel("Authenticate token");
-        title.setFont(FontManager.semiBold(18f));
+        JLabel title = SwingDesignSystem.title("Authenticate token");
 
         JLabel description = new JLabel(
                 "Enter your security token PIN to continue."
         );
-        description.setFont(FontManager.regular(13f));
+        description.setFont(FontManager.regular(SwingDesignSystem.FONT_BODY));
 
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
@@ -44,9 +44,9 @@ public final class PinDialog extends JDialog {
 
         // PIN input
         JLabel pinLabel = new JLabel("Token PIN");
-        pinLabel.setFont(FontManager.medium(13f));
+        pinLabel.setFont(FontManager.medium(SwingDesignSystem.FONT_BODY));
 
-        pinField.setFont(FontManager.regular(14f));
+        pinField.setFont(FontManager.regular(SwingDesignSystem.FONT_INPUT));
         pinField.setColumns(22);
 
         JPanel form = new JPanel(new BorderLayout(0, 8));
@@ -54,15 +54,9 @@ public final class PinDialog extends JDialog {
         form.add(pinField, BorderLayout.CENTER);
 
         // Actions
-        JButton cancel = new JButton("Cancel");
-        cancel.setFont(FontManager.medium(13f));
+        JButton cancel = SwingDesignSystem.secondaryButton("Cancel");
 
-        JButton authenticate = new JButton("Authenticate");
-        authenticate.setFont(FontManager.semiBold(13f));
-
-        authenticate.putClientProperty(
-                "JButton.buttonType", "default"
-        );
+        JButton authenticate = SwingDesignSystem.primaryButton("Authenticate");
 
         cancel.addActionListener(e -> dispose());
 

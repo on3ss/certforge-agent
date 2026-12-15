@@ -15,6 +15,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
+import static dev.certforge.agent.ui.swing.SwingDesignSystem.color;
+
 public final class CertificateRenderer
         extends RoundedPanel
         implements ListCellRenderer<TokenCertificate> {
@@ -53,7 +55,7 @@ public final class CertificateRenderer
         JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
 
-        name.setFont(FontManager.semiBold(15f));
+        name.setFont(FontManager.semiBold(SwingDesignSystem.FONT_HEADING));
 
         header.add(avatar, BorderLayout.WEST);
         header.add(name, BorderLayout.CENTER);
@@ -76,7 +78,7 @@ public final class CertificateRenderer
     }
 
     private void configureDetail(JLabel label) {
-        label.setFont(FontManager.regular(12f));
+        label.setFont(FontManager.regular(SwingDesignSystem.FONT_DETAIL));
     }
 
     @Override
@@ -103,7 +105,7 @@ public final class CertificateRenderer
         // Each card owns its own background.
         Color background = selected
                 ? selection
-                : cardSurface(base);
+                : SwingDesignSystem.cardSurface();
 
         setBackground(background);
 
@@ -150,7 +152,7 @@ public final class CertificateRenderer
                 : color("Component.borderColor", base.brighter());
 
         setBorder(BorderFactory.createCompoundBorder(
-                new FlatRoundedBorder(border, RADIUS),
+                new FlatRoundedBorder(border, SwingDesignSystem.RADIUS),
                 new EmptyBorder(14, 16, 14, 16)
         ));
 
@@ -207,17 +209,6 @@ public final class CertificateRenderer
         return color("Actions.Green", new Color(45, 150, 90));
     }
 
-    private static Color cardSurface(Color base) {
-        return isDark(base)
-                ? blend(base, Color.WHITE, 0.07f)
-                : blend(base, Color.BLACK, 0.04f);
-    }
-
-    private static Color color(String key, Color fallback) {
-        Color value = UIManager.getColor(key);
-        return value != null ? value : fallback;
-    }
-
     private static Color blend(Color base, Color overlay, float ratio) {
         float inverse = 1f - ratio;
 
@@ -226,15 +217,6 @@ public final class CertificateRenderer
                 Math.round(base.getGreen() * inverse + overlay.getGreen() * ratio),
                 Math.round(base.getBlue() * inverse + overlay.getBlue() * ratio)
         );
-    }
-
-    private static boolean isDark(Color color) {
-        double luminance =
-                0.299 * color.getRed()
-                        + 0.587 * color.getGreen()
-                        + 0.114 * color.getBlue();
-
-        return luminance < 128;
     }
 
     public static String commonName(String distinguishedName) {
@@ -297,7 +279,7 @@ public final class CertificateRenderer
             g.fillOval(0, 0, getWidth(), getHeight());
 
             g.setColor(foreground);
-            g.setFont(FontManager.semiBold(14f));
+            g.setFont(FontManager.semiBold(SwingDesignSystem.FONT_INPUT));
 
             FontMetrics fm = g.getFontMetrics();
 
@@ -336,7 +318,7 @@ public final class CertificateRenderer
 
         @Override
         public Dimension getPreferredSize() {
-            Font font = FontManager.medium(11f);
+            Font font = FontManager.medium(SwingDesignSystem.FONT_LABEL);
             FontMetrics fm = getFontMetrics(font);
 
             return new Dimension(
@@ -364,7 +346,7 @@ public final class CertificateRenderer
             g.drawRoundRect(0, 0, width - 1, height - 1, height, height);
 
             g.setColor(color);
-            g.setFont(FontManager.medium(11f));
+            g.setFont(FontManager.medium(SwingDesignSystem.FONT_LABEL));
 
             FontMetrics fm = g.getFontMetrics();
 

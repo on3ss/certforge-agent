@@ -124,8 +124,8 @@ public final class CertForgeTheme {
         UIManager.put("OptionPane.messageFont", regular);
         UIManager.put("OptionPane.buttonFont", medium);
 
-        UIManager.put("Component.arc", 10);
-        UIManager.put("Button.arc", 10);
-        UIManager.put("TextComponent.arc", 8);
+        UIManager.put("Component.arc", SwingDesignSystem.RADIUS);
+        UIManager.put("Button.arc", SwingDesignSystem.RADIUS);
+        UIManager.put("TextComponent.arc", SwingDesignSystem.SPACE_2);
     }
 }
