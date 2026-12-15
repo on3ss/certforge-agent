@@ -14,8 +14,8 @@ public class SwingCertificateSelectionPrompt
         implements CertificateSelectionPrompt {
 
     private static final int DIALOG_WIDTH = 720;
-    private static final int CARD_HEIGHT = 144;
     private static final int MAX_VISIBLE_CERTIFICATES = 4;
+    private static final int HORIZONTAL_PADDING = 32;
 
     @Override
     public Optional<TokenCertificate> select(
@@ -37,10 +37,7 @@ public class SwingCertificateSelectionPrompt
                 true
         );
 
-        dialog.setDefaultCloseOperation(
-                WindowConstants.DISPOSE_ON_CLOSE
-        );
-
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         dialog.setResizable(false);
 
         // Header
@@ -53,6 +50,7 @@ public class SwingCertificateSelectionPrompt
         description.setFont(FontManager.regular(14f));
 
         JPanel header = new JPanel();
+        header.setOpaque(false);
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
 
         header.add(title);
@@ -64,28 +62,45 @@ public class SwingCertificateSelectionPrompt
                 certificates.toArray(TokenCertificate[]::new)
         );
 
-        list.setSelectionMode(
-                ListSelectionModel.SINGLE_SELECTION
-        );
+        CertificateRenderer renderer = new CertificateRenderer();
 
-        list.setCellRenderer(new CertificateRenderer());
-        list.setFixedCellHeight(CARD_HEIGHT);
+        list.setCellRenderer(renderer);
+        list.setFixedCellHeight(-1);
+        list.setFixedCellWidth(-1);
+        list.setLayoutOrientation(JList.VERTICAL);
+        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setSelectedIndex(0);
+
+        // Transparent list background.
+        list.setOpaque(false);
 
         int visibleCount = Math.min(
                 certificates.size(),
                 MAX_VISIBLE_CERTIFICATES
         );
 
+        list.setVisibleRowCount(visibleCount);
+
         JScrollPane scrollPane = new JScrollPane(list);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+
         scrollPane.setHorizontalScrollBarPolicy(
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
         );
 
+        // Measure the visible cards.
+        int listHeight = calculateListHeight(
+                list,
+                renderer,
+                certificates,
+                visibleCount
+        );
+
         scrollPane.setPreferredSize(new Dimension(
-                DIALOG_WIDTH - 64,
-                visibleCount * CARD_HEIGHT
+                DIALOG_WIDTH - HORIZONTAL_PADDING * 2,
+                listHeight
         ));
 
         // Security information
@@ -96,9 +111,12 @@ public class SwingCertificateSelectionPrompt
         information.setFont(FontManager.regular(12f));
         information.setIcon(UIManager.getIcon("OptionPane.informationIcon"));
         information.setIconTextGap(10);
-        information.setForeground(
-                UIManager.getColor("Label.disabledForeground")
-        );
+
+        Color secondary = UIManager.getColor("Label.disabledForeground");
+
+        if (secondary != null) {
+            information.setForeground(secondary);
+        }
 
         // Actions
         JButton cancel = new JButton("Cancel");
@@ -144,12 +162,14 @@ public class SwingCertificateSelectionPrompt
         JPanel actions = new JPanel(
                 new FlowLayout(FlowLayout.RIGHT, 10, 0)
         );
+        actions.setOpaque(false);
 
         actions.add(cancel);
         actions.add(continueButton);
 
         // Main layout
         JPanel center = new JPanel(new BorderLayout(0, 18));
+        center.setOpaque(false);
         center.add(scrollPane, BorderLayout.CENTER);
         center.add(information, BorderLayout.SOUTH);
 
@@ -163,15 +183,37 @@ public class SwingCertificateSelectionPrompt
         dialog.setContentPane(root);
         dialog.getRootPane().setDefaultButton(continueButton);
 
-        dialog.setMinimumSize(new Dimension(
-                DIALOG_WIDTH,
-                440
-        ));
-
         dialog.pack();
         dialog.setLocationRelativeTo(null);
+
+        // Start at the first certificate.
+        scrollPane.getViewport().setViewPosition(new Point(0, 0));
+
         dialog.setVisible(true);
 
         return Optional.ofNullable(selected[0]);
+    }
+
+    private int calculateListHeight(
+            JList<TokenCertificate> list,
+            CertificateRenderer renderer,
+            List<TokenCertificate> certificates,
+            int visibleCount
+    ) {
+        int height = 0;
+
+        for (int i = 0; i < visibleCount; i++) {
+            Component component = renderer.getListCellRendererComponent(
+                    list,
+                    certificates.get(i),
+                    i,
+                    false,
+                    false
+            );
+
+            height += component.getPreferredSize().height;
+        }
+
+        return height;
     }
 }

@@ -82,7 +82,6 @@ public class Pkcs11Discovery {
                         continue;
                     }
 
-                    // TODO 2: Convert DER to X509Certificate.
                     X509Certificate certificate;
 
                     try {
@@ -95,10 +94,8 @@ public class Pkcs11Discovery {
                         continue;
                     }
 
-                    // TODO 3: Check for a corresponding signing private key.
-//                    if (!hasSigningKey(p11, session, objectId)) {
-//                        continue;
-//                    }
+                    boolean[] usage = certificate.getKeyUsage();
+                    if (usage == null || !(usage[0] || usage[1])) continue;
 
                     found.add(new TokenCertificate(
                             library,
@@ -116,47 +113,6 @@ public class Pkcs11Discovery {
         }
 
         return found;
-    }
-
-    private boolean hasSigningKey(
-            PKCS11 p11,
-            long session,
-            byte[] certificateId
-    ) throws Exception {
-
-        List<Long> privateKeys = findObjects(
-                p11,
-                session,
-                new CK_ATTRIBUTE[]{
-                        new CK_ATTRIBUTE(CKA_CLASS, CKO_PRIVATE_KEY),
-                        new CK_ATTRIBUTE(CKA_ID, certificateId)
-                }
-        );
-
-        for (long keyHandle : privateKeys) {
-
-            CK_ATTRIBUTE[] attributes = {
-                    new CK_ATTRIBUTE(CKA_SIGN)
-            };
-
-            try {
-                p11.C_GetAttributeValue(
-                        session,
-                        keyHandle,
-                        attributes
-                );
-
-                if (attributes[0].getBoolean()) {
-                    return true;
-                }
-
-            } catch (PKCS11Exception e) {
-                // Attribute may be unavailable or sensitive.
-                // This key cannot be confirmed as signing-capable.
-            }
-        }
-
-        return false;
     }
 
     private List<Long> findObjects(

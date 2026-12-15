@@ -1,3 +1,4 @@
+
 package dev.certforge.agent.ui.swing;
 
 import dev.certforge.agent.token.TokenCertificate;
@@ -11,61 +12,71 @@ import java.security.cert.X509Certificate;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Date;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
-public final class CertificateRenderer extends RoundedPanel
+public final class CertificateRenderer
+        extends RoundedPanel
         implements ListCellRenderer<TokenCertificate> {
 
-    private static final int CORNER_RADIUS = 12;
+    private static final int RADIUS = 12;
+    private static final int CARD_GAP = 12;
     private static final int EXPIRING_SOON_DAYS = 30;
 
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd MMM yyyy");
 
-    private final JLabel nameLabel = new JLabel();
-    private final JLabel statusLabel = new JLabel();
-    private final JLabel tokenLabel = new JLabel();
-    private final JLabel issuerLabel = new JLabel();
-    private final JLabel expiryLabel = new JLabel();
+    private final JPanel wrapper = new JPanel(new BorderLayout());
+
+    private final Avatar avatar = new Avatar();
+    private final JLabel name = new JLabel();
+    private final StatusPill status = new StatusPill();
+
+    private final JLabel token = new JLabel();
+    private final JLabel issuer = new JLabel();
+    private final JLabel expiry = new JLabel();
 
     public CertificateRenderer() {
-        super(new BorderLayout(12, 14), CORNER_RADIUS);
+        super(new BorderLayout(0, 12), RADIUS);
 
         setOpaque(false);
-        setBorder(new EmptyBorder(12, 12, 12, 12));
 
-        configureLabels();
+        wrapper.setOpaque(false);
+        wrapper.setBorder(new EmptyBorder(0, 0, CARD_GAP, 0));
+        wrapper.add(this, BorderLayout.CENTER);
+
         buildLayout();
     }
 
-    private void configureLabels() {
-        nameLabel.setFont(FontManager.semiBold(14f));
-        statusLabel.setFont(FontManager.medium(12f));
-
-        tokenLabel.setFont(FontManager.regular(12f));
-        issuerLabel.setFont(FontManager.regular(12f));
-        expiryLabel.setFont(FontManager.regular(12f));
-    }
-
     private void buildLayout() {
-        JPanel header = new JPanel(new BorderLayout(8, 0));
+        // Header
+        JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
 
-        header.add(nameLabel, BorderLayout.CENTER);
-        header.add(statusLabel, BorderLayout.EAST);
+        name.setFont(FontManager.semiBold(15f));
 
-        JPanel details = new JPanel();
+        header.add(avatar, BorderLayout.WEST);
+        header.add(name, BorderLayout.CENTER);
+        header.add(status, BorderLayout.EAST);
+
+        // Certificate details
+        JPanel details = new JPanel(new GridLayout(3, 1, 0, 6));
         details.setOpaque(false);
-        details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
 
-        details.add(tokenLabel);
-        details.add(Box.createVerticalStrut(6));
-        details.add(issuerLabel);
-        details.add(Box.createVerticalStrut(6));
-        details.add(expiryLabel);
+        configureDetail(token);
+        configureDetail(issuer);
+        configureDetail(expiry);
+
+        details.add(token);
+        details.add(issuer);
+        details.add(expiry);
 
         add(header, BorderLayout.NORTH);
         add(details, BorderLayout.CENTER);
+    }
+
+    private void configureDetail(JLabel label) {
+        label.setFont(FontManager.regular(12f));
     }
 
     @Override
@@ -73,101 +84,106 @@ public final class CertificateRenderer extends RoundedPanel
             JList<? extends TokenCertificate> list,
             TokenCertificate value,
             int index,
-            boolean isSelected,
+            boolean selected,
             boolean cellHasFocus
     ) {
         X509Certificate certificate = value.certificate();
 
-        boolean valid = isCurrentlyValid(certificate);
+        String commonName = commonName(
+                certificate.getSubjectX500Principal().getName()
+        );
+
+        boolean valid = isValid(certificate);
         boolean expiringSoon = isExpiringSoon(certificate);
 
-        nameLabel.setText(commonName(certificate.getSubjectX500Principal().getName()));
+        Color foreground = color("Label.foreground", Color.WHITE);
+        Color base = color("Panel.background", new Color(60, 63, 65));
+        Color selection = color("Component.focusColor", new Color(59, 111, 196));
 
-        tokenLabel.setText("USB token: " + value.tokenLabel());
-
-        issuerLabel.setText(
-                "Issued by: " +
-                        commonName(certificate.getIssuerX500Principal().getName())
-        );
-
-        expiryLabel.setText(
-                "Valid until: " + formatDate(certificate.getNotAfter())
-        );
-
-        statusLabel.setText(getStatusText(valid, expiringSoon));
-        statusLabel.setForeground(getStatusColor(valid, expiringSoon));
-
-        Color background = isSelected
-                ? list.getSelectionBackground()
-                : list.getBackground();
-
-        Color foreground = isSelected
-                ? list.getSelectionForeground()
-                : list.getForeground();
+        // Each card owns its own background.
+        Color background = selected
+                ? selection
+                : cardSurface(base);
 
         setBackground(background);
 
-        nameLabel.setForeground(foreground);
+        // Name
+        name.setText(commonName);
+        name.setForeground(foreground);
 
-        Color detailForeground = isSelected
-                ? foreground
-                : UIManager.getColor("Label.disabledForeground");
+        // Avatar
+        avatar.setInitial(commonName, background, foreground);
 
-        if (detailForeground == null) {
-            detailForeground = foreground;
-        }
+        // Status
+        status.setText(statusText(valid, expiringSoon));
+        status.setColor(statusColor(valid, expiringSoon));
 
-        tokenLabel.setForeground(detailForeground);
-        issuerLabel.setForeground(detailForeground);
-        expiryLabel.setForeground(detailForeground);
+        // Details
+        token.setText("USB token       " + value.tokenLabel());
 
-        Color borderColor = isSelected
-                ? UIManager.getColor("Component.focusColor")
-                : UIManager.getColor("Component.borderColor");
+        issuer.setText(
+                "Issued by         " +
+                        commonName(certificate.getIssuerX500Principal().getName())
+        );
 
-        if (borderColor == null) {
-            borderColor = foreground;
-        }
+        expiry.setText(
+                "Valid until       " +
+                        DATE_FORMAT.format(
+                                certificate.getNotAfter().toInstant()
+                                        .atZone(ZoneId.systemDefault())
+                                        .toLocalDate()
+                        )
+        );
+
+        Color secondary = color(
+                "Label.disabledForeground",
+                foreground.darker()
+        );
+
+        token.setForeground(selected ? foreground : secondary);
+        issuer.setForeground(selected ? foreground : secondary);
+        expiry.setForeground(selected ? foreground : secondary);
+
+        // Card border
+        Color border = selected
+                ? selection.brighter()
+                : color("Component.borderColor", base.brighter());
 
         setBorder(BorderFactory.createCompoundBorder(
-                new FlatRoundedBorder(borderColor, CORNER_RADIUS),
-                new EmptyBorder(12, 12, 12, 12)
+                new FlatRoundedBorder(border, RADIUS),
+                new EmptyBorder(14, 16, 14, 16)
         ));
 
-        return this;
+        return wrapper;
     }
 
-    private boolean isCurrentlyValid(X509Certificate certificate) {
+    private boolean isValid(X509Certificate certificate) {
         try {
             certificate.checkValidity();
             return true;
-        } catch (Exception exception) {
+        } catch (Exception e) {
             return false;
         }
     }
 
     private boolean isExpiringSoon(X509Certificate certificate) {
-        if (!isCurrentlyValid(certificate)) {
+        if (!isValid(certificate)) {
             return false;
         }
 
-        LocalDate expiryDate = certificate.getNotAfter()
-                .toInstant()
+        LocalDate expiryDate = certificate.getNotAfter().toInstant()
                 .atZone(ZoneId.systemDefault())
                 .toLocalDate();
 
-        LocalDate today = LocalDate.now();
+        long days = ChronoUnit.DAYS.between(
+                LocalDate.now(),
+                expiryDate
+        );
 
-        long daysUntilExpiry = today.until(expiryDate).getDays();
-
-        return daysUntilExpiry >= 0
-                && daysUntilExpiry <= EXPIRING_SOON_DAYS;
+        return days >= 0 && days <= EXPIRING_SOON_DAYS;
     }
 
-    private String getStatusText(
-            boolean valid,
-            boolean expiringSoon
-    ) {
+    private String statusText(boolean valid, boolean expiringSoon) {
         if (!valid) {
             return "Invalid";
         }
@@ -179,29 +195,46 @@ public final class CertificateRenderer extends RoundedPanel
         return "Valid";
     }
 
-    private Color getStatusColor(
-            boolean valid,
-            boolean expiringSoon
-    ) {
+    private Color statusColor(boolean valid, boolean expiringSoon) {
         if (!valid) {
-            Color color = UIManager.getColor("Actions.Red");
-            return color != null ? color : new Color(210, 70, 70);
+            return color("Actions.Red", new Color(210, 70, 70));
         }
 
         if (expiringSoon) {
-            Color color = UIManager.getColor("Actions.Yellow");
-            return color != null ? color : new Color(190, 140, 30);
+            return color("Actions.Yellow", new Color(190, 140, 30));
         }
 
-        Color color = UIManager.getColor("Actions.Green");
-        return color != null ? color : new Color(45, 150, 90);
+        return color("Actions.Green", new Color(45, 150, 90));
     }
 
-    private String formatDate(Date date) {
-        return date.toInstant()
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate()
-                .format(DATE_FORMAT);
+    private static Color cardSurface(Color base) {
+        return isDark(base)
+                ? blend(base, Color.WHITE, 0.07f)
+                : blend(base, Color.BLACK, 0.04f);
+    }
+
+    private static Color color(String key, Color fallback) {
+        Color value = UIManager.getColor(key);
+        return value != null ? value : fallback;
+    }
+
+    private static Color blend(Color base, Color overlay, float ratio) {
+        float inverse = 1f - ratio;
+
+        return new Color(
+                Math.round(base.getRed() * inverse + overlay.getRed() * ratio),
+                Math.round(base.getGreen() * inverse + overlay.getGreen() * ratio),
+                Math.round(base.getBlue() * inverse + overlay.getBlue() * ratio)
+        );
+    }
+
+    private static boolean isDark(Color color) {
+        double luminance =
+                0.299 * color.getRed()
+                        + 0.587 * color.getGreen()
+                        + 0.114 * color.getBlue();
+
+        return luminance < 128;
     }
 
     public static String commonName(String distinguishedName) {
@@ -210,17 +243,152 @@ public final class CertificateRenderer extends RoundedPanel
         }
 
         try {
-            LdapName ldapName = new LdapName(distinguishedName);
-
-            for (Rdn rdn : ldapName.getRdns()) {
+            for (Rdn rdn : new LdapName(distinguishedName).getRdns()) {
                 if ("CN".equalsIgnoreCase(rdn.getType())) {
                     return String.valueOf(rdn.getValue());
                 }
             }
         } catch (Exception ignored) {
-            // Fall through to the original distinguished name.
+            // Return the original value if parsing fails.
         }
 
         return distinguishedName;
+    }
+
+    private static final class Avatar extends JComponent {
+
+        private String initial = "?";
+        private Color background = Color.GRAY;
+        private Color foreground = Color.WHITE;
+
+        Avatar() {
+            Dimension size = new Dimension(36, 36);
+            setPreferredSize(size);
+            setMinimumSize(size);
+            setMaximumSize(size);
+            setOpaque(false);
+        }
+
+        void setInitial(
+                String name,
+                Color background,
+                Color foreground
+        ) {
+            this.initial = name.isBlank()
+                    ? "?"
+                    : name.substring(0, 1).toUpperCase(Locale.ROOT);
+
+            this.background = blend(background, Color.WHITE, 0.22f);
+            this.foreground = foreground;
+
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+
+            g.setRenderingHint(
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
+            );
+
+            g.setColor(background);
+            g.fillOval(0, 0, getWidth(), getHeight());
+
+            g.setColor(foreground);
+            g.setFont(FontManager.semiBold(14f));
+
+            FontMetrics fm = g.getFontMetrics();
+
+            g.drawString(
+                    initial,
+                    (getWidth() - fm.stringWidth(initial)) / 2,
+                    (getHeight() - fm.getHeight()) / 2 + fm.getAscent()
+            );
+
+            g.dispose();
+        }
+    }
+
+    private static final class StatusPill extends JComponent {
+
+        private static final int PADDING_X = 10;
+        private static final int PADDING_Y = 4;
+
+        private String text = "";
+        private Color color = Color.GREEN;
+
+        StatusPill() {
+            setOpaque(false);
+        }
+
+        void setText(String text) {
+            this.text = text;
+            revalidate();
+            repaint();
+        }
+
+        void setColor(Color color) {
+            this.color = color;
+            repaint();
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Font font = FontManager.medium(11f);
+            FontMetrics fm = getFontMetrics(font);
+
+            return new Dimension(
+                    fm.stringWidth(text) + PADDING_X * 2,
+                    Math.max(26, fm.getHeight() + PADDING_Y * 2)
+            );
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+
+            g.setRenderingHint(
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
+            );
+
+            int width = getWidth();
+            int height = getHeight();
+
+            g.setColor(blend(getParentBackground(), color, 0.14f));
+            g.fillRoundRect(0, 0, width - 1, height - 1, height, height);
+
+            g.setColor(blend(getParentBackground(), color, 0.55f));
+            g.drawRoundRect(0, 0, width - 1, height - 1, height, height);
+
+            g.setColor(color);
+            g.setFont(FontManager.medium(11f));
+
+            FontMetrics fm = g.getFontMetrics();
+
+            g.drawString(
+                    text,
+                    (width - fm.stringWidth(text)) / 2,
+                    (height - fm.getHeight()) / 2 + fm.getAscent()
+            );
+
+            g.dispose();
+        }
+
+        private Color getParentBackground() {
+            Container parent = getParent();
+
+            while (parent != null) {
+                if (parent instanceof RoundedPanel) {
+                    return parent.getBackground();
+                }
+
+                parent = parent.getParent();
+            }
+
+            return color("Panel.background", new Color(60, 63, 65));
+        }
     }
 }

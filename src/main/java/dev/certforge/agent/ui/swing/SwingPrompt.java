@@ -1,4 +1,3 @@
-
 package dev.certforge.agent.ui.swing;
 
 import dev.certforge.agent.prompt.UserPrompt;
@@ -127,6 +126,8 @@ public class SwingPrompt implements UserPrompt {
                 new EmptyBorder(22, 24, 20, 24)
         );
 
+        root.setBackground(dialogBackground());
+
         root.add(header, BorderLayout.NORTH);
         root.add(center, BorderLayout.CENTER);
         root.add(actions, BorderLayout.SOUTH);
@@ -157,7 +158,7 @@ public class SwingPrompt implements UserPrompt {
                 new BorderLayout(0, 13)
         );
 
-        card.setBackground(UIManager.getColor("Panel.background"));
+        card.setBackground(cardSurface());
 
         card.setBorder(BorderFactory.createCompoundBorder(
                 new FlatRoundedBorder(
@@ -191,6 +192,8 @@ public class SwingPrompt implements UserPrompt {
                 new BorderLayout(0, 3)
         );
 
+        identity.setOpaque(false);
+
         identity.add(name, BorderLayout.NORTH);
         identity.add(subtitle, BorderLayout.CENTER);
 
@@ -207,6 +210,8 @@ public class SwingPrompt implements UserPrompt {
         JPanel heading = new JPanel(
                 new BorderLayout(8, 0)
         );
+
+        heading.setOpaque(false);
 
         heading.add(identity, BorderLayout.CENTER);
         heading.add(status, BorderLayout.EAST);
@@ -330,5 +335,19 @@ public class SwingPrompt implements UserPrompt {
         return color != null
                 ? color
                 : UIManager.getColor("Label.foreground");
+    }
+
+    private static Color dialogBackground() {
+        Color base = UIManager.getColor("Panel.background");
+        return base != null ? base : new Color(60, 63, 65);
+    }
+
+    private static Color cardSurface() {
+        Color base = dialogBackground();
+        return new Color(
+                Math.min(255, base.getRed() + 12),
+                Math.min(255, base.getGreen() + 12),
+                Math.min(255, base.getBlue() + 12)
+        );
     }
 }

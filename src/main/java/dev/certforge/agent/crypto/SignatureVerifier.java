@@ -6,7 +6,12 @@ import java.security.Signature;
 
 public class SignatureVerifier {
     public boolean verify(byte[] data, byte[] signature, PublicKey publicKey) throws GeneralSecurityException {
-        Signature signatureInstance = Signature.getInstance("SHA256withRSA");
+        String publicKeyAlgorithm = publicKey.getAlgorithm();
+        String signatureAlgorithm = "SHA256withRSA";
+        if (publicKeyAlgorithm.equals("EC")) {
+            signatureAlgorithm = "SHA256withECDSA";
+        }
+        Signature signatureInstance = Signature.getInstance(signatureAlgorithm);
         signatureInstance.initVerify(publicKey);
         signatureInstance.update(data);
         return signatureInstance.verify(signature);
