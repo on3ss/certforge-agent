@@ -2,7 +2,7 @@
 
 A Java desktop signing agent for discovering digital certificates on PKCS#11-compatible security tokens and performing cryptographic signing operations.
 
-CertForge currently uses EU DSS for token integration and signing, Java PKCS#11 for token discovery, Swing with FlatLaf for its desktop interface, and bundled Poppins typography.
+CertForge uses EU DSS for token integration and signing, Java PKCS#11 for token discovery, Swing with FlatLaf for its desktop interface, and bundled Poppins typography.
 
 ---
 
@@ -28,621 +28,340 @@ Install:
 - Apache Maven 3.9+
 - Git
 - IntelliJ IDEA (recommended)
-- SoftHSM2
-- OpenSSL
+- SoftHSM2 for Windows
 - OpenSC (provides `pkcs11-tool`)
 
-Verify installations:
+Verify the installations:
 
 ```powershell
 java -version
 javac -version
 mvn -version
 git --version
-openssl version
 softhsm2-util --version
 pkcs11-tool --version
 ```
 
-Ensure Maven uses Java 25.
+Ensure Maven uses JDK 25. OpenSC is optional for provisioning but useful for inspecting PKCS#11 objects.
 
 ## 3. Project Structure
 
 ```text
 certforge-agent/
-│
 ├── pom.xml
-├── learn.cfg
-│
-├── src/
-│   ├── main/
-│   │   ├── java/dev/certforge/agent/
-│   │   │   ├── Agent.java
-│   │   │   ├── crypto/
-│   │   │   ├── prompt/
-│   │   │   ├── token/
-│   │   │   └── ui/swing/
-│   │   │       ├── CertForgeTheme.java
-│   │   │       ├── FontManager.java
-│   │   │       ├── SwingUi.java
-│   │   │       ├── SwingPrompt.java
-│   │   │       ├── PinDialog.java
-│   │   │       ├── CertificateRenderer.java
-│   │   │       └── SwingCertificateSelectionPrompt.java
-│   │   │
-│   │   └── resources/
-│   │       ├── fonts/
-│   │       │   ├── Poppins-Regular.ttf
-│   │       │   ├── Poppins-Medium.ttf
-│   │       │   ├── Poppins-SemiBold.ttf
-│   │       │   ├── Poppins-Bold.ttf
-│   │       │   └── OFL.txt
-│   │       └── logback.xml
-│   │
-│   └── test/java/
-│
-└── target/
+├── scripts/
+│   └── setup-certforge-softhsm.ps1
+└── src/
+    ├── main/
+    │   ├── java/dev/certforge/agent/
+    │   │   ├── Agent.java
+    │   │   ├── config/
+    │   │   ├── crypto/
+    │   │   ├── prompt/
+    │   │   ├── token/
+    │   │   └── ui/swing/
+    │   └── resources/
+    │       ├── fonts/
+    │       └── logback.xml
+    └── test/java/
 ```
 
-The structure above describes the intended package organization. Keep it synchronized with the actual source tree.
+The tree is representative. Consult the source tree for the current implementation.
 
 ---
 
-# 4. SoftHSM2 Development Environment
+# 4. SoftHSM2 Development Setup
 
-SoftHSM2 provides a software implementation of a PKCS#11 cryptographic token.
+SoftHSM2 provides a software implementation of a PKCS#11 cryptographic token. It allows CertForge to exercise token discovery, certificate discovery, PIN authentication, private-key access, signing, and signature verification without a physical USB token.
 
-It allows CertForge to be developed and tested without requiring a physical USB signing token.
-
-For development, we use SoftHSM2 to simulate:
-
-- Token discovery.
-- Token authentication.
-- Certificate discovery.
-- Private key retrieval.
-- RSA signing operations.
-- Signature verification.
-
-## 4.1 Install SoftHSM2
-
-Install SoftHSM2 for Windows.
-
-Project:
-
-https://github.com/softhsm/SoftHSMv2
-
-For this project, use the 64-bit PKCS#11 library.
-
-Typical installation path:
+The repository includes a PowerShell provisioning script:
 
 ```text
-C:\SoftHSM2\
+scripts/setup-certforge-softhsm.ps1
 ```
 
-Expected library:
+Use this script as the standard development setup. The script creates the RSA key pair and self-signed certificate directly in the token using Java `keytool`.
 
-```text
-C:\SoftHSM2\lib\softhsm2-x64.dll
-```
+There is no need to follow a separate manual OpenSSL key-generation and object-import workflow.
 
-Depending on the installer, the path may differ.
+## 4.1 Installation and default paths
 
-Verify installation:
+Install the 64-bit Windows build of SoftHSM2.
+
+The default installation used by this setup is:
+
+| Purpose | Path |
+|---|---|
+| SoftHSM2 installation | `E:\SoftHSM2` |
+| PKCS#11 library | `E:\SoftHSM2\lib\softhsm2-x64.dll` |
+| SoftHSM2 configuration | `E:\SoftHSM2\etc\softhsm2.conf` |
+| Token storage | `E:\SoftHSM2\var\softhsm2\tokens` |
+
+If SoftHSM2 is installed elsewhere, pass its installation directory using `-SoftHsmHome` or configure `CERTFORGE_SOFTHSM_HOME`.
+
+Verify the installation:
 
 ```powershell
 softhsm2-util --version
+
+Test-Path "E:\SoftHSM2\lib\softhsm2-x64.dll"
 ```
 
-## 4.2 Install OpenSC
+## 4.2 Provision the development token
 
-OpenSC provides `pkcs11-tool`, which allows interaction with PKCS#11 tokens from the command line.
-
-Project:
-
-https://github.com/OpenSC/OpenSC
-
-Verify:
+From the repository root, execute:
 
 ```powershell
-pkcs11-tool --version
+.\scripts\setup-certforge-softhsm.ps1
 ```
 
-The tool will be used to import and inspect certificate objects.
-
-## 4.3 Configure SoftHSM2
-
-Create a dedicated development directory.
+For a non-default installation:
 
 ```powershell
-New-Item -ItemType Directory -Force -Path "C:\certforge\softhsm\tokens"
-New-Item -ItemType Directory -Force -Path "C:\certforge\certificates"
+.\scripts\setup-certforge-softhsm.ps1 `
+    -SoftHsmHome "D:\Tools\SoftHSM2"
 ```
 
-Create the SoftHSM configuration file:
+The provisioning script:
 
-`C:\certforge\softhsm\softhsm2.conf`
+1. Resolves the SoftHSM2 installation, native PKCS#11 library, and JDK `keytool`.
+2. Creates or updates `E:\SoftHSM2\etc\softhsm2.conf` to use the default token directory.
+3. Looks for the configured development token before attempting initialization.
+4. Initializes the token if it does not exist and the token directory is empty.
+5. Generates a SunPKCS11 provider configuration containing the discovered slot.
+6. Checks whether the certificate alias already exists.
+7. Generates an RSA key pair and self-signed certificate when the alias is absent.
+8. Verifies the alias and, when OpenSC is installed, lists the token objects.
 
-```ini
-directories.tokendir = C:/certforge/softhsm/tokens
-objectstore.backend = file
-log.level = INFO
-```
+The default development identity is:
 
-Configure the environment variable:
-
-```powershell
-$env:SOFTHSM2_CONF = "C:\certforge\softhsm\softhsm2.conf"
-```
-
-This setting applies to the current PowerShell session.
-
-To persist it for your Windows user:
-
-```powershell
-[Environment]::SetEnvironmentVariable(
-    "SOFTHSM2_CONF",
-    "C:\certforge\softhsm\softhsm2.conf",
-    "User"
-)
-```
-
-Open a new terminal after setting the persistent variable.
-
-**Important:** SoftHSM2 must use the same configuration file when initializing tokens and when CertForge accesses them. Otherwise, the application may discover a different token store.
-
-## 4.4 Initialize a Development Token
-
-Initialize a token named `CertForge-Dev`.
-
-```powershell
-softhsm2-util --init-token `
-    --free `
-    --label "CertForge-Dev" `
-    --so-pin 5678 `
-    --pin 1234
-```
-
-Development credentials:
-
-| Setting | Value |
+| Setting | Default |
 |---|---|
-| Token label | CertForge-Dev |
-| SO PIN | 5678 |
-| User PIN | 1234 |
+| Token label | `CertForge Dev` |
+| Certificate/key alias | `certforge-test` |
+| Subject | `CN=CertForge Test User, OU=Development, O=CertForge` |
+| Key algorithm | RSA |
+| Key size | 2048 bits |
+| Signature algorithm | SHA256withRSA |
+| Key Usage | digitalSignature, nonRepudiation |
+| Validity | 365 days |
 
-These are development-only example credentials. Never use them in production.
+The certificate is generated with the following Key Usage extension:
+
+```powershell
+-ext "KU=digitalSignature,nonRepudiation"
+```
+
+This is important because CertForge's certificate discovery policy requires at least one of these Key Usage bits:
+
+- `digitalSignature`
+- `nonRepudiation` (contentCommitment)
+
+Certificates without a Key Usage extension are not eligible for discovery.
+
+### PIN handling
+
+The script prompts interactively for the Security Officer (SO) PIN and User PIN when initializing a token, and for the User PIN when accessing the token through `keytool` or OpenSC.
+
+PINs are not supplied as command-line arguments by the provisioning script.
 
 The two PINs serve different purposes:
 
-- **SO PIN:** Security Officer authentication, including token administration.
+- **SO PIN:** Security Officer authentication for token administration.
 - **User PIN:** Authentication used by CertForge when accessing private keys.
 
-After initialization, SoftHSM2 may assign the initialized token a different slot number.
+Use development-only PINs. Never reuse these credentials for production tokens.
 
-Do not assume that the original slot number remains unchanged.
+## 4.3 Configuration and environment variables
 
-## 4.5 Verify Token Initialization
+The setup uses the following environment variables:
 
-List available slots:
+| Variable | Purpose |
+|---|---|
+| `CERTFORGE_SOFTHSM_HOME` | Optional SoftHSM2 installation directory |
+| `CERTFORGE_PKCS11_LIBS` | PKCS#11 library path(s) used by CertForge; separate multiple paths with semicolons |
+| `JAVA_HOME` | JDK installation directory |
+| `SOFTHSM2_CONF` | SoftHSM2 configuration file used by SoftHSM2 processes |
+
+The provisioning script sets `SOFTHSM2_CONF` for its own execution and restores the previous process value when it exits. It does not permanently change the user's environment.
+
+For a CertForge process launched from PowerShell, set the runtime variables in that session:
 
 ```powershell
+$env:SOFTHSM2_CONF = "E:\SoftHSM2\etc\softhsm2.conf"
+
+$env:CERTFORGE_PKCS11_LIBS = "E:\SoftHSM2\lib\softhsm2-x64.dll"
+```
+
+Then launch CertForge from the same session.
+
+If using IntelliJ IDEA, configure the same variables in the Run Configuration's environment.
+
+**Important:** SoftHSM2 uses `SOFTHSM2_CONF` to locate its token store. The provisioning utility and CertForge must use the same configuration file. If this variable points to another configuration, SoftHSM2 may show a different set of tokens.
+
+## 4.4 Verify the token and objects
+
+Check the token:
+
+```powershell
+$env:SOFTHSM2_CONF = "E:\SoftHSM2\etc\softhsm2.conf"
+
 softhsm2-util --show-slots
 ```
 
-Expected information includes:
+Confirm that the `CertForge Dev` token is present, initialized, and has its User PIN initialized.
 
-```text
-Slot ...
-    Slot info:
-        Description: SoftHSM slot
-    Token info:
-        Label: CertForge-Dev
-        Initialized: yes
-        User PIN init.: yes
-```
-
-The actual slot number and serial number depend on the installation.
-
-For CertForge, the token label and certificate information are more useful identifiers than a hardcoded slot number.
-
----
-
-# 5. Generate a Test Certificate and Private Key
-
-CertForge needs a certificate and its corresponding private key to perform a signing operation.
-
-We will generate a local RSA key pair and a self-signed X.509 certificate using OpenSSL.
-
-The private key will subsequently be imported into SoftHSM2.
-
-## 5.1 Generate RSA Private Key
-
-Navigate to the development certificate directory:
-
-```powershell
-cd C:\certforge\certificates
-```
-
-Generate a 2048-bit RSA private key:
-
-```powershell
-openssl genpkey `
-    -algorithm RSA `
-    -pkeyopt rsa_keygen_bits:2048 `
-    -out certforge-test-private.pem
-```
-
-This creates:
-
-```text
-certforge-test-private.pem
-```
-
-This file contains the temporary development private key.
-
-## 5.2 Generate a Self-Signed Certificate
-
-Create the certificate:
-
-```powershell
-openssl req -new -x509 `
-    -key certforge-test-private.pem `
-    -sha256 `
-    -days 365 `
-    -out certforge-test-certificate.pem `
-    -subj "/CN=CertForge Test User/OU=Development/O=CertForge" `
-    -addext "basicConstraints=critical,CA:FALSE" `
-    -addext "keyUsage=critical,digitalSignature"
-```
-
-The certificate subject will be:
-
-```text
-CN=CertForge Test User
-OU=Development
-O=CertForge
-```
-
-Inspect the generated certificate:
-
-```powershell
-openssl x509 `
-    -in certforge-test-certificate.pem `
-    -noout `
-    -text
-```
-
-Check its subject:
-
-```powershell
-openssl x509 `
-    -in certforge-test-certificate.pem `
-    -noout `
-    -subject
-```
-
-This is a self-signed development certificate. It is not issued by a trusted Certificate Authority.
-
-## 5.3 Convert the Private Key to PKCS#8
-
-SoftHSM2's `--import` operation expects a PKCS#8 private key.
-
-Convert the generated PEM private key to unencrypted DER-encoded PKCS#8:
-
-```powershell
-openssl pkcs8 `
-    -topk8 `
-    -nocrypt `
-    -in certforge-test-private.pem `
-    -outform DER `
-    -out certforge-test-private.p8
-```
-
-The generated file is:
-
-```text
-certforge-test-private.p8
-```
-
-## 5.4 Convert the Certificate to DER
-
-Convert the X.509 certificate:
-
-```powershell
-openssl x509 `
-    -in certforge-test-certificate.pem `
-    -outform DER `
-    -out certforge-test-certificate.der
-```
-
-The generated file is:
-
-```text
-certforge-test-certificate.der
-```
-
-The directory now contains:
-
-```text
-C:\certforge\certificates\
-│
-├── certforge-test-private.pem
-├── certforge-test-private.p8
-├── certforge-test-certificate.pem
-└── certforge-test-certificate.der
-```
-
----
-
-# 6. Import Private Key into SoftHSM2
-
-Import the PKCS#8 private key:
-
-```powershell
-softhsm2-util --import certforge-test-private.p8 `
-    --token "CertForge-Dev" `
-    --label "CertForge Test User" `
-    --id 01 `
-    --pin 1234
-```
-
-This imports the key pair into the initialized token.
-
-The object identifier is:
-
-```text
-01
-```
-
-The label is:
-
-```text
-CertForge Test User
-```
-
-SoftHSM2 imports the key pair using the supplied PKCS#8 file.
-
-The public key is imported along with the private key unless `--no-public-key` is specified.
-
-## 6.1 Verify the Private Key
-
-```powershell
-softhsm2-util --show-slots
-```
-
-Inspect token objects with OpenSC:
+Inspect its objects with OpenSC:
 
 ```powershell
 pkcs11-tool `
-    --module "C:\SoftHSM2\lib\softhsm2-x64.dll" `
-    --token-label "CertForge-Dev" `
+    --module "E:\SoftHSM2\lib\softhsm2-x64.dll" `
+    --token-label "CertForge Dev" `
     --login `
-    --pin 1234 `
     --list-objects
 ```
 
-You should see the imported public and private key objects.
+Enter the User PIN when prompted.
 
----
+The token should contain a private key and an X.509 certificate with the same CKA_ID.
 
-# 7. Import the X.509 Certificate
-
-The certificate must be imported separately.
-
-Use OpenSC's `pkcs11-tool`:
+Inspect only certificates or private keys:
 
 ```powershell
 pkcs11-tool `
-    --module "C:\SoftHSM2\lib\softhsm2-x64.dll" `
-    --token-label "CertForge-Dev" `
-    --login `
-    --pin 1234 `
-    --write-object certforge-test-certificate.der `
-    --type cert `
-    --id 01 `
-    --label "CertForge Test User"
-```
-
-The important requirement is that the certificate and private key use the same PKCS#11 object ID.
-
-| Object | Type | ID | Label |
-|---|---|---|---|
-| Private key | Private key | `01` | CertForge Test User |
-| Public key | Public key | `01` | CertForge Test User |
-| Certificate | X.509 certificate | `01` | CertForge Test User |
-
-Matching object IDs allow the application and DSS to associate the certificate with its corresponding private key.
-
-## 7.1 Verify All Objects
-
-```powershell
-pkcs11-tool `
-    --module "C:\SoftHSM2\lib\softhsm2-x64.dll" `
-    --token-label "CertForge-Dev" `
-    --login `
-    --pin 1234 `
-    --list-objects
-```
-
-Expected object types:
-
-```text
-Public Key Object
-Private Key Object
-Certificate Object
-```
-
-Verify the certificate specifically:
-
-```powershell
-pkcs11-tool `
-    --module "C:\SoftHSM2\lib\softhsm2-x64.dll" `
-    --token-label "CertForge-Dev" `
-    --login `
-    --pin 1234 `
+    --module "E:\SoftHSM2\lib\softhsm2-x64.dll" `
+    --token-label "CertForge Dev" `
     --list-objects `
     --type cert
 ```
 
-Verify the private key:
-
 ```powershell
 pkcs11-tool `
-    --module "C:\SoftHSM2\lib\softhsm2-x64.dll" `
-    --token-label "CertForge-Dev" `
+    --module "E:\SoftHSM2\lib\softhsm2-x64.dll" `
+    --token-label "CertForge Dev" `
     --login `
-    --pin 1234 `
     --list-objects `
     --type privkey
 ```
 
----
-
-# 8. Configure CertForge to Use SoftHSM2
-
-Update the PKCS#11 library path in the application.
-
-For the current implementation:
-
-```java
-private static String library() {
-    return "C:/SoftHSM2/lib/softhsm2-x64.dll";
-}
-```
-
-The path must match the actual installation.
-
-The current `Pkcs11Discovery` implementation discovers certificates from all initialized tokens with present slots.
-
-Ensure that the SoftHSM2 configuration environment variable is available to the process running CertForge.
-
-Example:
+To inspect the certificate's Key Usage extension, export it:
 
 ```powershell
-$env:SOFTHSM2_CONF = "C:\certforge\softhsm\softhsm2.conf"
-
-mvn compile
+pkcs11-tool `
+    --module "E:\SoftHSM2\lib\softhsm2-x64.dll" `
+    --token-label "CertForge Dev" `
+    --read-object `
+    --type cert `
+    --id 63657274666f7267652d74657374 `
+    --output-file certificate.cer
 ```
 
-## 8.1 Run CertForge
-
-Light theme:
+Then inspect it:
 
 ```powershell
-mvn exec:java `
-    -Dexec.mainClass="dev.certforge.agent.Agent" `
-    -Dexec.jvmArgs="-Dcertforge.theme=light"
+keytool -printcert -file certificate.cer
 ```
 
-Dark theme:
+The certificate should show the Key Usage extension with `DigitalSignature` and `Non_repudiation`.
 
-```powershell
-mvn exec:java `
-    -Dexec.mainClass="dev.certforge.agent.Agent" `
-    -Dexec.jvmArgs="-Dcertforge.theme=dark"
-```
+## 4.5 Generated files
 
-System theme:
+The provisioning script uses the following locations:
 
-```powershell
-mvn exec:java `
-    -Dexec.mainClass="dev.certforge.agent.Agent" `
-    -Dexec.jvmArgs="-Dcertforge.theme=system"
-```
+| File or directory | Location |
+|---|---|
+| SoftHSM configuration | `E:\SoftHSM2\etc\softhsm2.conf` |
+| Token data | `E:\SoftHSM2\var\softhsm2\tokens` |
+| Java PKCS#11 configuration | `scripts\softhsm-pkcs11.cfg` |
 
-These commands require the Maven Exec Plugin to be configured in `pom.xml`. Alternatively, run `Agent.main()` directly from IntelliJ with the appropriate VM options.
+The token directory is persistent cryptographic data. Do not commit token files, PINs, private keys, or generated local configuration files to source control.
 
-## 8.2 Expected Application Behavior
+## 4.6 Existing token data and migration
 
-When CertForge starts:
+The token directory is persistent data. Changing `directories.tokendir` does not move tokens from another directory.
 
-1. The PKCS#11 module is loaded.
-2. Initialized token slots are discovered.
-3. Certificates are enumerated.
-4. The CertForge Test User certificate appears in the identity selection screen.
-5. The user selects the identity.
-6. CertForge initializes DSS using the selected token slot.
-7. The user enters the SoftHSM2 User PIN.
-8. The application performs a signing operation.
-9. The signature is verified against the certificate's public key.
-
-Expected certificate identity:
+If you previously used a project-local token directory, for example:
 
 ```text
-CertForge Test User
+E:\CertForge\softhsm
 ```
 
-Expected token:
+preserve or migrate its token files before switching to the default directory.
 
-```text
-CertForge-Dev
-```
+Recommended migration procedure:
 
-Expected PIN:
+1. Stop CertForge and all SoftHSM utilities.
+2. Back up the old token directory.
+3. Copy its token files into the new default token directory.
+4. Update the SoftHSM configuration.
+5. Run `softhsm2-util --show-slots` to verify the token.
+6. Inspect the certificate and private-key objects.
+7. Keep the original backup until the new setup has been verified.
 
-```text
-1234
-```
+Do not merge token stores or delete the old data until the new configuration has been verified.
 
----
+The provisioning script refuses to initialize a new token when the configured token directory already contains data but the requested token label cannot be found. This avoids overwriting or mixing existing token data.
 
-# 9. Reset or Recreate the Development Token
+## 4.7 Resetting the development token
 
-Sometimes it is useful to start with an empty token.
+Reinitializing a token destroys the objects stored in that token.
 
-**Warning:** Reinitializing a token erases its existing objects.
+Only do this when the development identity can be recreated.
 
-First, inspect available slots:
+Inspect the token first:
 
 ```powershell
+$env:SOFTHSM2_CONF = "E:\SoftHSM2\etc\softhsm2.conf"
+
 softhsm2-util --show-slots
 ```
 
-Reinitialize the existing token:
+Use the SO PIN to perform token administration. Follow the SoftHSM2 utility's prompts and documentation for token reinitialization.
 
-```powershell
-softhsm2-util --init-token `
-    --token "CertForge-Dev" `
-    --label "CertForge-Dev" `
-    --so-pin 5678 `
-    --pin 1234
-```
-
-Then repeat the key and certificate import steps.
-
-Alternatively, create a fresh development token:
-
-```powershell
-softhsm2-util --init-token `
-    --free `
-    --label "CertForge-Dev-New" `
-    --so-pin 5678 `
-    --pin 1234
-```
-
-Do not delete the entire token storage directory while SoftHSM2 or CertForge is using it.
+Do not delete the entire token storage directory as a routine reset procedure.
 
 ---
 
-# 10. Common SoftHSM2 Commands
+# 5. Run CertForge
 
-| Command | Purpose |
-|---|---|
-| `softhsm2-util --version` | Check SoftHSM2 version |
-| `softhsm2-util --show-slots` | Show available slots and tokens |
-| `softhsm2-util --init-token --free --label "CertForge-Dev"` | Initialize a new token |
-| `softhsm2-util --import key.p8 --token "CertForge-Dev" --label "Test Key" --id 01 --pin 1234` | Import a PKCS#8 key pair |
-| `pkcs11-tool --list-slots` | List PKCS#11 slots |
-| `pkcs11-tool --list-objects` | List token objects |
-| `pkcs11-tool --list-objects --type cert` | List certificates |
-| `pkcs11-tool --list-objects --type privkey --login` | List private keys |
-| `pkcs11-tool --test --login` | Test PKCS#11 operations |
+Set the runtime environment in the PowerShell session:
 
-For OpenSC commands, always specify the SoftHSM2 module when multiple PKCS#11 modules are installed.
+```powershell
+$env:SOFTHSM2_CONF = "E:\SoftHSM2\etc\softhsm2.conf"
+
+$env:CERTFORGE_PKCS11_LIBS = "E:\SoftHSM2\lib\softhsm2-x64.dll"
+```
+
+Compile:
+
+```powershell
+mvn clean compile
+```
+
+Run the application using the configured Maven Exec Plugin or the IntelliJ run configuration.
+
+The theme is selected with the JVM system property:
+
+```text
+-Dcertforge.theme=light
+-Dcertforge.theme=dark
+-Dcertforge.theme=system
+```
+
+When CertForge starts:
+
+1. It loads the configured PKCS#11 library.
+2. It discovers token slots.
+3. It enumerates eligible certificates.
+4. It presents available signing identities for selection.
+5. It initializes DSS using the selected token.
+6. It prompts for the User PIN when required.
+7. It performs the signing operation.
+8. It verifies the signature against the certificate's public key.
 
 ---
 
-# 11. Common Maven Commands
+# 6. Common Maven Commands
 
 | Command | Purpose |
 |---|---|
@@ -659,20 +378,7 @@ For OpenSC commands, always specify the SoftHSM2 module when multiple PKCS#11 mo
 
 ---
 
-# 12. Common Git Commands
-
-```bash
-git status
-git diff
-git add .
-git commit -m "Improve desktop UI"
-git log --oneline -10
-git pull
-```
-
----
-
-# 13. UI Development Guidelines
+# 7. UI Development Guidelines
 
 CertForge uses Swing with FlatLaf.
 
@@ -687,7 +393,7 @@ Follow these conventions:
 - Use understandable messages instead of exposing cryptographic exceptions directly.
 - Keep technical certificate information out of the primary user-facing presentation.
 
-Typography:
+Typography helpers:
 
 ```java
 FontManager.regular(13f);
@@ -706,18 +412,64 @@ Theme options:
 
 ---
 
-# 14. Troubleshooting
+# 8. Troubleshooting
 
-## SoftHSM2 cannot find its token
+## SoftHSM2 shows no initialized token
 
-Verify:
+Check the active configuration and token directory:
 
 ```powershell
 $env:SOFTHSM2_CONF
+
+Get-Content $env:SOFTHSM2_CONF
+
 softhsm2-util --show-slots
 ```
 
-Ensure the same configuration file is used for token initialization and application execution.
+Make sure the configuration points to the expected token directory and that the same `SOFTHSM2_CONF` is used by the provisioning script and CertForge.
+
+## CertForge does not discover the SoftHSM2 library
+
+Check the runtime library configuration:
+
+```powershell
+$env:CERTFORGE_PKCS11_LIBS
+
+Test-Path "E:\SoftHSM2\lib\softhsm2-x64.dll"
+```
+
+Restart the application after changing environment variables.
+
+When launching from an IDE, configure the variables in the IDE's Run Configuration.
+
+## Certificate is present but not discovered
+
+Inspect the certificate object:
+
+```powershell
+pkcs11-tool `
+    --module "E:\SoftHSM2\lib\softhsm2-x64.dll" `
+    --token-label "CertForge Dev" `
+    --list-objects `
+    --type cert
+```
+
+Check that:
+
+- The certificate is an X.509 certificate object.
+- Its CKA_ID is populated and matches the corresponding private key's CKA_ID.
+- Its Key Usage extension contains `digitalSignature` or `nonRepudiation`.
+
+## Certificate is discovered but signing fails
+
+Check that:
+
+- The corresponding private key exists in the token.
+- The certificate and private key have matching CKA_ID values.
+- The private key supports signing.
+- The User PIN is correct.
+- The token is initialized and accessible.
+- DSS can retrieve the matching private-key entry.
 
 ## PKCS#11 module cannot be loaded
 
@@ -725,40 +477,14 @@ Verify:
 
 - The DLL exists.
 - The JVM and native library architectures match.
-- The native library dependencies are available.
-- The path is correct.
+- Native library dependencies are available.
+- The configured path is correct.
 
-A 64-bit JVM requires compatible 64-bit native libraries.
-
-## Certificate appears but signing fails
-
-Check:
-
-- A private key exists in the token.
-- The certificate and private key have matching CKA_ID values.
-- The private key supports signing.
-- The User PIN is correct.
-- The token is initialized.
-- DSS can retrieve the corresponding private key entry.
-
-## Certificate is not discovered
-
-Inspect the certificate object:
-
-```powershell
-pkcs11-tool --module "C:\SoftHSM2\lib\softhsm2-x64.dll" --token-label "CertForge-Dev" --login --pin 1234 --list-objects --type cert
-```
-
-Check that the certificate is an X.509 certificate object.
+A 64-bit JVM requires a compatible 64-bit native library.
 
 ## Signature verification fails
 
-Verify that:
-
-- The correct certificate is selected.
-- The correct public/private key pair is installed.
-- The signing digest and verification algorithm are compatible.
-- The data supplied for verification is identical to the data originally signed.
+Verify that the correct certificate and key pair are selected, the signing and verification algorithms are compatible, and the exact data supplied for verification matches the data originally signed.
 
 ## Fonts are missing
 
@@ -768,14 +494,14 @@ Inspect the packaged JAR:
 jar tf target/agent-1.0-SNAPSHOT.jar
 ```
 
-Confirm the Poppins font resources are present.
+Confirm that the Poppins font resources are present.
 
 ---
 
-# 15. Development Security Guidelines
+# 9. Development Security Guidelines
 
 - Never use development PINs in production.
-- Never commit real private keys or production certificates.
+- Never commit real private keys, token data, PINs, or production certificates.
 - Do not log PINs or private key material.
 - Clear sensitive PIN arrays after use.
 - Keep private keys inside the token wherever possible.
@@ -784,11 +510,11 @@ Confirm the Poppins font resources are present.
 - Treat SoftHSM2 as a testing environment, not a hardware security boundary.
 - Preserve the distinction between certificate discovery and private-key availability.
 
-The generated test private key exists temporarily on disk before import. Delete the temporary private-key files after successful import if they are no longer needed.
+SoftHSM2 is a development tool. A self-signed test certificate does not establish a trusted identity and must not be used as a production signing credential.
 
 ---
 
-# 16. Current Development Scope
+# 10. Current Development Scope
 
 The current implementation focuses on:
 
@@ -807,9 +533,7 @@ The current signing demonstration uses sample data and is not yet a complete doc
 ## Third-Party References
 
 - SoftHSM2: https://github.com/softhsm/SoftHSMv2
-- SoftHSM2 utility documentation: https://github.com/disig/SoftHSM2-for-Windows/blob/master/SoftHSM/misc/softhsm2-util.txt
 - OpenSC: https://github.com/OpenSC/OpenSC
-- OpenSC PKCS#11 usage: https://github.com/OpenSC/OpenSC/wiki/Using-pkcs11-tool-and-OpenSSL
 - EU DSS: https://github.com/esig/dss
 - FlatLaf: https://www.formdev.com/flatlaf/
 - Poppins: https://fonts.google.com/specimen/Poppins
