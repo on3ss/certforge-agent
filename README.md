@@ -19,11 +19,14 @@ Prerequisites: JDK 25, Maven, [SoftHSM2 for Windows](https://github.com/disig/So
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass     # only if scripts are blocked
+\.\scripts\doctor.ps1                       # check JDK, Maven, and token paths
 .\scripts\setup-softhsm.ps1                   # once: creates the dev token and certificate
 . .\.dev\env.ps1                              # per terminal: note the leading dot
 mvn test                                      # includes the SoftHSM2 tests
 .\scripts\run-agent.ps1 -Dev                  # theme: -Theme light | dark | system
 ```
+
+The build pins the Maven compiler plugin and compiles against Java 25. `doctor.ps1` reports missing tools and invalid PKCS#11 paths before you start the agent.
 
 The development PIN is `1234`. SoftHSM2 is found through `-SoftHsmHome`, `CERTFORGE_SOFTHSM_HOME`, `softhsm2-util` on `PATH`, or `C:\SoftHSM2`, in that order.
 
