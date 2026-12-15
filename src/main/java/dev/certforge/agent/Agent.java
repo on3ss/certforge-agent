@@ -1,31 +1,42 @@
 
 package dev.certforge.agent;
 
+import dev.certforge.agent.config.DefaultLibraryConfig;
+import dev.certforge.agent.config.LibraryConfig;
 import dev.certforge.agent.crypto.SignatureVerifier;
 import dev.certforge.agent.prompt.CertificateSelectionPrompt;
 import dev.certforge.agent.prompt.UserPrompt;
-import dev.certforge.agent.token.*;
+import dev.certforge.agent.token.DssToken;
+import dev.certforge.agent.token.Pkcs11Discovery;
+import dev.certforge.agent.token.SigningToken;
+import dev.certforge.agent.token.TokenCertificate;
 
 import dev.certforge.agent.ui.swing.CertForgeTheme;
 import dev.certforge.agent.ui.swing.SwingCertificateSelectionPrompt;
 import dev.certforge.agent.ui.swing.SwingPrompt;
+
 import eu.europa.esig.dss.token.Pkcs11SignatureToken;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 public class Agent {
 
-    private static final Logger log = LoggerFactory.getLogger(Agent.class);
+    private static final Logger log =
+            LoggerFactory.getLogger(Agent.class);
 
     static void main() throws Exception {
+
         CertForgeTheme.initialize();
 
         UserPrompt prompt = new SwingPrompt();
@@ -33,16 +44,17 @@ public class Agent {
         CertificateSelectionPrompt certificatePrompt =
                 new SwingCertificateSelectionPrompt();
 
-        String library = library();
+        LibraryConfig config = new DefaultLibraryConfig();
 
-        // 1. Discover certificates.
         Pkcs11Discovery discovery = new Pkcs11Discovery();
 
-        List<TokenCertificate> certificates = discovery.find(library);
+        // 1. Discover certificates across configured libraries.
+        List<TokenCertificate> certificates =
+                discoverCertificates(config, discovery);
 
         if (certificates.isEmpty()) {
             log.warn("No signing certificates found");
-            return;
+            // return;
         }
 
         // 2. Let the user select a certificate.
@@ -56,22 +68,56 @@ public class Agent {
 
         TokenCertificate selected = selection.get();
 
-        log.info("Selected certificate: {}",
-                selected.certificate().getSubjectX500Principal());
+        log.info(
+                "Selected certificate: {}",
+                selected.certificate().getSubjectX500Principal()
+        );
 
-        // 3. Initialize DSS with the selected token.
+        // 3. Initialize DSS using the library associated with
+        //    the selected certificate.
         try (SigningToken token = new DssToken(
                 new Pkcs11SignatureToken(
-                        library,
+                        selected.library(),
                         prompt::pin,
                         (int) selected.slotId()
                 ),
-                () -> discovery.readPinState(library, selected.slotId())
+                () -> discovery.readPinState(selected.library(), selected.slotId())
         )) {
             roundTrip(token, prompt, selected);
-        } catch (TokenAuthenticationException e) {
-            prompt.showError(e.getMessage());
         }
+    }
+
+    private static List<TokenCertificate> discoverCertificates(
+            LibraryConfig config,
+            Pkcs11Discovery discovery
+    ) {
+
+        List<TokenCertificate> certificates = new ArrayList<>();
+
+        for (String library : config.libraries()) {
+
+            Path path = Path.of(library);
+
+            if (!Files.isRegularFile(path)) {
+                log.debug("PKCS#11 library not found: {}", library);
+                continue;
+            }
+
+            try {
+                log.info("Discovering tokens using: {}", library);
+
+                certificates.addAll(discovery.find(library));
+
+            } catch (Exception e) {
+                log.warn(
+                        "Unable to discover certificates using PKCS#11 library: {}",
+                        library,
+                        e
+                );
+            }
+        }
+
+        return certificates;
     }
 
     private static void roundTrip(
@@ -102,15 +148,15 @@ public class Agent {
         );
 
         if (valid) {
-            log.info("{} -> valid",
-                    certificate.getSubjectX500Principal());
+            log.info(
+                    "{} -> valid",
+                    certificate.getSubjectX500Principal()
+            );
         } else {
-            log.warn("{} -> INVALID",
-                    certificate.getSubjectX500Principal());
+            log.warn(
+                    "{} -> INVALID",
+                    certificate.getSubjectX500Principal()
+            );
         }
-    }
-
-    private static String library() {
-        return "E:/SoftHSM2/lib/softhsm2-x64.dll";
     }
 }
