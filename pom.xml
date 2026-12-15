@@ -11,15 +11,31 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
                 <configuration>
-                    <compilerArgs>
-                        <arg>--add-modules</arg>
-                        <arg>jdk.crypto.cryptoki</arg>
-                        <arg>--add-exports</arg>
-                        <arg>jdk.crypto.cryptoki/sun.security.pkcs11.wrapper=ALL-UNNAMED</arg>
-                    </compilerArgs>
+                    <executable>java</executable>
+                    <arguments>
+                        <argument>--add-modules</argument>
+                        <argument>jdk.crypto.cryptoki</argument>
+                        <argument>--add-exports</argument>
+                        <argument>jdk.crypto.cryptoki/sun.security.pkcs11.wrapper=ALL-UNNAMED</argument>
+                        <argument>-Dcertforge.theme=${certforge.theme}</argument>
+                        <argument>-classpath</argument>
+                        <classpath/>
+                        <argument>dev.certforge.agent.Agent</argument>
+                    </arguments>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+                <configuration>
+                    <argLine>--add-modules jdk.crypto.cryptoki --add-exports
+                        jdk.crypto.cryptoki/sun.security.pkcs11.wrapper=ALL-UNNAMED
+                    </argLine>
                 </configuration>
             </plugin>
         </plugins>
@@ -30,6 +46,7 @@
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <flatlaf.version>3.8</flatlaf.version>
+        <certforge.theme>system</certforge.theme>
     </properties>
 
     <dependencyManagement>
@@ -37,7 +54,7 @@
             <dependency>
                 <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-bom</artifactId>
-                <version>6.5</version>
+                <version>6.5.1</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -52,7 +69,6 @@
         <dependency>
             <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-utils-apache-commons</artifactId>
-            <version>6.5.1</version>
         </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
@@ -63,6 +79,12 @@
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>
             <version>${flatlaf.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.11.4</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

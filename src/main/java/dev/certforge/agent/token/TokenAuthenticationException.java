@@ -12,7 +12,7 @@ public class TokenAuthenticationException extends RuntimeException {
     private final Reason reason;
 
     public TokenAuthenticationException(Reason reason, String message, Throwable cause) {
-        super(message);
+        super(message, cause);
         this.reason = Objects.requireNonNull(reason, "reason");
     }
 
