@@ -1,5 +1,5 @@
 
-package dev.certforge.agent.prompt;
+package dev.certforge.agent.ui;
 
 import dev.certforge.agent.token.TokenCertificate;
 

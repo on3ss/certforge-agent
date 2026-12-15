@@ -1,7 +1,7 @@
 
 package dev.certforge.agent.ui.swing;
 
-import dev.certforge.agent.prompt.CertificateSelectionPrompt;
+import dev.certforge.agent.ui.CertificateSelectionPrompt;
 import dev.certforge.agent.token.TokenCertificate;
 
 import javax.swing.*;

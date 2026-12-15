@@ -11,10 +11,11 @@ import java.util.List;
 
 import static sun.security.pkcs11.wrapper.PKCS11Constants.*;
 
-public class Pkcs11Discovery {
+public class Pkcs11Discovery implements CertificateDiscovery {
 
     private static final int FIND_BATCH_SIZE = 64;
 
+    @Override
     public List<TokenCertificate> find(String library) throws Exception {
 
         List<TokenCertificate> found = new ArrayList<>();
@@ -109,6 +110,7 @@ public class Pkcs11Discovery {
         return found;
     }
 
+    @Override
     public PinState readPinState(String library, long slotId) throws Exception {
         PKCS11 p11 = open(library);
         CK_TOKEN_INFO info = p11.C_GetTokenInfo(slotId);

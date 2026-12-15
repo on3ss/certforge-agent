@@ -89,9 +89,9 @@ src/main/java/dev/certforge/agent/
   Agent.java        wiring only
   config/           where the PKCS#11 libraries come from
   crypto/           signature verification
-  prompt/           what the agent asks a person (interfaces)
+  ui/               user interaction ports (interfaces)
   token/            discovery, DSS signing, PIN errors
-  ui/swing/         Swing implementation of the prompts
+  ui/swing/         Swing adapters and presentation components
 src/test/           fakes and SoftHSM2 tests
 ```
 
