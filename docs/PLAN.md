@@ -19,7 +19,7 @@ CertForge lets people sign documents with the digital-signature certificate on t
 | Component | Role | Status |
 | --- | --- | --- |
 | Desktop agent | Finds tokens and certificates, asks for the PIN, signs a hash | Working prototype |
-| Browser extension | Lets approved web pages talk to the agent through Native Messaging | Not started |
+| Browser extension | Lets approved web pages talk to the agent through Native Messaging | Scaffolded; bridge not started |
 | Signing server | Holds the document, computes the hash to sign, builds the signed PDF (PAdES) with EU DSS | Designed, to be rebuilt |
 | Integration SDK | One JavaScript call plus a server API for client applications | Not started |
 

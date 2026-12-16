@@ -88,6 +88,7 @@ pkcs11-tool --module $env:CERTFORGE_PKCS11_LIBS --login --list-objects
 
 ```text
 scripts/            setup-softhsm.ps1, run-agent.ps1
+../extension/       Sibling Chrome and Edge Manifest V3 scaffold
 src/main/java/dev/certforge/agent/
   Agent.java        wiring only
   config/           where the PKCS#11 libraries come from
