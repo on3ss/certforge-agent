@@ -238,8 +238,8 @@ class AgentApplicationTest {
         @Override public void checkValidity(Date date) { }
         @Override public int getVersion() { return 3; }
         @Override public BigInteger getSerialNumber() { return BigInteger.ONE; }
-        @Override public Principal getIssuerDN() { return principal; }
-        @Override public Principal getSubjectDN() { return principal; }
+        @Override @Deprecated public Principal getIssuerDN() { return principal; }
+        @Override @Deprecated public Principal getSubjectDN() { return principal; }
         @Override public X500Principal getIssuerX500Principal() { return principal; }
         @Override public X500Principal getSubjectX500Principal() { return principal; }
         @Override public Date getNotBefore() { return new Date(0); }
