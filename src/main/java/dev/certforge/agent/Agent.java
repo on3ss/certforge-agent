@@ -2,6 +2,7 @@ package dev.certforge.agent;
 
 import dev.certforge.agent.config.DefaultLibraryConfig;
 import dev.certforge.agent.crypto.SignatureVerifier;
+import dev.certforge.agent.token.ConfiguredCertificateCatalog;
 import dev.certforge.agent.token.DssSigningTokenFactory;
 import dev.certforge.agent.token.Pkcs11Discovery;
 import dev.certforge.agent.ui.swing.CertForgeTheme;
@@ -16,9 +17,10 @@ public final class Agent {
         CertForgeTheme.initialize();
         var prompt = new SwingPrompt();
         var discovery = new Pkcs11Discovery();
+        var certificateCatalog = new ConfiguredCertificateCatalog(
+                new DefaultLibraryConfig(), discovery);
         var application = new AgentApplication(
-                new DefaultLibraryConfig(),
-                discovery,
+                certificateCatalog,
                 new DssSigningTokenFactory(),
                 new SwingCertificateSelectionPrompt(),
                 prompt,

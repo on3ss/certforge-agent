@@ -17,11 +17,6 @@ public class DssToken implements SigningToken {
     private final SignatureTokenConnection token;
     private final List<DSSPrivateKeyEntry> signingEntries;
 
-    @FunctionalInterface
-    public interface PinStateReader {
-        PinState read() throws Exception;
-    }
-
     private final PinStateReader pinStateReader;
 
     /**

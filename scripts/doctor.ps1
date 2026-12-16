@@ -22,15 +22,18 @@ if ($java) {
     Write-Check 'Java' $false 'install JDK 25 or newer and add its bin folder to PATH'
 }
 
-$maven = Get-Command mvn -ErrorAction SilentlyContinue
-if ($maven) {
-    $mavenOutput = (& $maven.Source -version 2>&1 | Out-String)
-    $mavenVersion = [regex]::Match($mavenOutput, 'Apache Maven (?<version>\d+\.\d+)').Groups['version'].Value
-    $mavenOk = $mavenVersion -and [version]$mavenVersion -ge [version]'3.9'
-    Write-Check 'Maven' $mavenOk "found Maven $mavenVersion (3.9 or newer required)"
+$root = Split-Path $PSScriptRoot
+$wrapper = Join-Path $root 'mvnw.cmd'
+$wrapperProperties = Join-Path $root '.mvn\wrapper\maven-wrapper.properties'
+$wrapperOk = (Test-Path -LiteralPath $wrapper -PathType Leaf) -and
+             (Test-Path -LiteralPath $wrapperProperties -PathType Leaf)
+if ($wrapperOk) {
+    $distributionUrl = (Get-Content -LiteralPath $wrapperProperties | Where-Object { $_ -match '^distributionUrl=' } | Select-Object -First 1) -replace '^distributionUrl=', ''
+    $mavenVersion = [regex]::Match($distributionUrl, 'apache-maven-(?<version>\d+\.\d+\.\d+)-bin\.zip').Groups['version'].Value
+    $wrapperOk = [bool]$mavenVersion
+    Write-Check 'Maven Wrapper' $wrapperOk "configured for Maven $mavenVersion; downloaded on first use"
 } else {
-    $mavenOk = $false
-    Write-Check 'Maven' $false 'install Maven 3.9 or newer and add it to PATH'
+    Write-Check 'Maven Wrapper' $false 'wrapper scripts or .mvn\wrapper\maven-wrapper.properties are missing'
 }
 
 $libraryPaths = @($env:CERTFORGE_PKCS11_LIBS -split ';' | Where-Object { $_ })
@@ -51,4 +54,4 @@ if ($softHsmConf) {
     Write-Host '[INFO] SoftHSM2 - not configured; run scripts\setup-softhsm.ps1 for the development token.' -ForegroundColor Cyan
 }
 
-if (-not $javaOk -or -not $mavenOk) { exit 1 }
+if (-not $javaOk -or -not $wrapperOk) { exit 1 }

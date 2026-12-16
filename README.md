@@ -4,7 +4,7 @@ A Java desktop signing agent. It discovers certificates on PKCS#11 security toke
 
 | Component | Technology |
 |---|---|
-| Language / build | Java 25, Maven 3.9+ |
+| Language / build | Java 25, Maven Wrapper (Maven 3.10.3) |
 | Signing | EU DSS 6.5.1 |
 | Token discovery | Java's internal PKCS#11 wrapper (needs two JVM flags, see Configuration) |
 | UI | Swing, FlatLaf, Poppins |
@@ -15,18 +15,18 @@ A Java desktop signing agent. It discovers certificates on PKCS#11 security toke
 
 ## 1. Quick start (Windows, SoftHSM2)
 
-Prerequisites: JDK 25, Maven, [SoftHSM2 for Windows](https://github.com/disig/SoftHSM2-for-Windows) (64-bit). OpenSC is optional and only useful for inspecting a token.
+Prerequisites: JDK 25 and [SoftHSM2 for Windows](https://github.com/disig/SoftHSM2-for-Windows) (64-bit). The Maven Wrapper downloads the pinned Maven version automatically. OpenSC is optional and only useful for inspecting a token.
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass     # only if scripts are blocked
-\.\scripts\doctor.ps1                       # check JDK, Maven, and token paths
+\.\scripts\doctor.ps1                       # check JDK, wrapper, and token paths
 .\scripts\setup-softhsm.ps1                   # once: creates the dev token and certificate
 . .\.dev\env.ps1                              # per terminal: note the leading dot
-mvn test                                      # includes the SoftHSM2 tests
+.\mvnw.cmd test                               # includes the SoftHSM2 tests
 .\scripts\run-agent.ps1 -Dev                  # theme: -Theme light | dark | system
 ```
 
-The build pins the Maven compiler plugin and compiles against Java 25. `doctor.ps1` reports missing tools and invalid PKCS#11 paths before you start the agent.
+The build pins the Maven compiler plugin, Maven distribution and Java 25 release. `doctor.ps1` reports a missing JDK, wrapper configuration, or invalid PKCS#11 paths before you start the agent.
 
 The development PIN is `1234`. SoftHSM2 is found through `-SoftHsmHome`, `CERTFORGE_SOFTHSM_HOME`, `softhsm2-util` on `PATH`, or `C:\SoftHSM2`, in that order.
 
@@ -81,7 +81,7 @@ SoftHSM2 never locks a token after wrong PINs, so locked and final-try states ca
 ```powershell
 softhsm2-util --show-slots                       # tokens in the current SOFTHSM2_CONF
 pkcs11-tool --module $env:CERTFORGE_PKCS11_LIBS --login --list-objects
-mvn clean compile        mvn test        mvn dependency:tree
+.\mvnw.cmd clean compile        .\mvnw.cmd test        .\mvnw.cmd dependency:tree
 ```
 
 ## 6. Project structure

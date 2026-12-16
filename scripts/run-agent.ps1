@@ -6,8 +6,8 @@ param(
 $root = Split-Path $PSScriptRoot
 $java = Get-Command java -ErrorAction SilentlyContinue
 if (-not $java) { throw 'Java 25 or newer is required. Install a JDK and add its bin folder to PATH.' }
-$maven = Get-Command mvn -ErrorAction SilentlyContinue
-if (-not $maven) { throw 'Maven 3.9 or newer is required. Install Maven and add it to PATH.' }
+$mavenWrapper = Join-Path $root 'mvnw.cmd'
+if (-not (Test-Path -LiteralPath $mavenWrapper -PathType Leaf)) { throw 'Maven Wrapper is missing from the project root.' }
 if ($Dev) {
     $environmentScript = Join-Path $root '.dev\env.ps1'
     if (-not (Test-Path $environmentScript)) { throw 'Run scripts\setup-softhsm.ps1 first.' }
@@ -15,6 +15,6 @@ if ($Dev) {
 }
 Push-Location $root
 try {
-    & $maven.Source compile exec:exec "-Dcertforge.theme=$Theme"
-    if ($LASTEXITCODE -ne 0) { throw "Maven failed with exit code $LASTEXITCODE." }
+    & $mavenWrapper compile exec:exec "-Dcertforge.theme=$Theme"
+    if ($LASTEXITCODE -ne 0) { throw "Maven Wrapper failed with exit code $LASTEXITCODE." }
 } finally { Pop-Location }
