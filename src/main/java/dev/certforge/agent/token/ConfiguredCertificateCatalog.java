@@ -43,4 +43,9 @@ public final class ConfiguredCertificateCatalog implements SigningCertificateCat
     public PinState readPinState(TokenCertificate certificate) throws Exception {
         return discovery.readPinState(certificate.library(), certificate.slotId());
     }
+
+    @Override
+    public String readTokenSerial(TokenCertificate certificate) throws Exception {
+        return discovery.readTokenSerial(certificate.library(), certificate.slotId());
+    }
 }

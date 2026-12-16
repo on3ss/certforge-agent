@@ -70,6 +70,26 @@ class ConfiguredCertificateCatalogTest {
         assertEquals(42L, discovery.slotId);
     }
 
+    @Test
+    void readsTokenSerialForTheCertificateDriverAndSlot() throws Exception {
+        TokenCertificate certificate = certificate("driver.dll", 24L);
+        RecordingDiscovery discovery = new RecordingDiscovery() {
+            @Override
+            public String readTokenSerial(String library, long slotId) {
+                this.library = library;
+                this.slotId = slotId;
+                return "expected-serial";
+            }
+        };
+        ConfiguredCertificateCatalog catalog = new ConfiguredCertificateCatalog(List::of, discovery);
+
+        String serial = catalog.readTokenSerial(certificate);
+
+        assertEquals("expected-serial", serial);
+        assertEquals("driver.dll", discovery.library);
+        assertEquals(24L, discovery.slotId);
+    }
+
     private static TokenCertificate certificate(String library, long slotId) {
         return new TokenCertificate(library, slotId, "Test token", "serial",
                 "object-id", null, PinState.PIN_OK);
@@ -91,6 +111,13 @@ class ConfiguredCertificateCatalogTest {
             this.library = library;
             this.slotId = slotId;
             return PinState.PIN_OK;
+        }
+
+        @Override
+        public String readTokenSerial(String library, long slotId) {
+            this.library = library;
+            this.slotId = slotId;
+            return "serial";
         }
     }
 }

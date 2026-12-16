@@ -118,6 +118,14 @@ public class Pkcs11Discovery implements CertificateDiscovery {
         return resolvePinState(info.flags);
     }
 
+    @Override
+    public String readTokenSerial(String library, long slotId) throws Exception {
+        PKCS11 p11 = open(library);
+        CK_TOKEN_INFO info = p11.C_GetTokenInfo(slotId);
+
+        return decode(info.serialNumber);
+    }
+
     private PinState resolvePinState(long flags) {
         if ((flags & CKF_USER_PIN_LOCKED) != 0) {
             return PinState.PIN_LOCKED;

@@ -70,11 +70,36 @@ public final class AgentApplication {
         }
         byte[] data = "hello".getBytes(StandardCharsets.UTF_8);
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(data);
+        if (!isSelectedTokenCurrent(selected)) return;
+
         byte[] signature = token.sign(hash, certificate);
         if (verifier.verify(data, signature, certificate.getPublicKey())) {
             log.info("{} -> valid", certificate.getSubjectX500Principal());
         } else {
             log.warn("{} -> INVALID", certificate.getSubjectX500Principal());
+        }
+    }
+
+    private boolean isSelectedTokenCurrent(TokenCertificate selected) {
+        String discoveredSerial = selected.tokenSerial();
+        if (discoveredSerial == null || discoveredSerial.isBlank()) {
+            log.warn("Selected token has no serial number; refusing to sign");
+            prompt.showError("The selected token could not be verified. Please select the certificate again.");
+            return false;
+        }
+
+        try {
+            String currentSerial = certificateCatalog.readTokenSerial(selected);
+            if (!discoveredSerial.equals(currentSerial)) {
+                log.warn("Token serial changed since certificate discovery; refusing to sign");
+                prompt.showError("The token in the selected slot has changed. Please select the certificate again.");
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            log.warn("Unable to verify the selected token before signing", e);
+            prompt.showError("The selected token could not be verified. Please select the certificate again.");
+            return false;
         }
     }
 }

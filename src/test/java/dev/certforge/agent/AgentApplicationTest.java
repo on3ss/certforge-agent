@@ -12,6 +12,7 @@ import dev.certforge.agent.ui.UserPrompt;
 import org.junit.jupiter.api.Test;
 
 import javax.security.auth.x500.X500Principal;
+import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -69,6 +70,7 @@ class AgentApplicationTest {
 
         assertEquals(1, catalog.findCalls);
         assertEquals(1, catalog.pinStateReads);
+        assertEquals(1, catalog.serialReads);
         assertEquals(1, prompt.confirmCalls);
         assertEquals(0, prompt.errors.size());
         assertEquals(1, token.signCalls);
@@ -117,6 +119,7 @@ class AgentApplicationTest {
 
         assertEquals(1, prompt.confirmCalls);
         assertEquals(0, token.signCalls);
+        assertEquals(0, catalog.serialReads);
         assertTrue(token.closed);
     }
 
@@ -140,6 +143,51 @@ class AgentApplicationTest {
         assertEquals(0, prompt.confirmCalls);
     }
 
+    @Test
+    @SuppressWarnings("resource") // AgentApplication takes ownership of and closes the token.
+    void changedTokenSerialStopsSigning() throws Exception {
+        TokenCertificate selected = tokenCertificate(new TestCertificate());
+        FakeCatalog catalog = new FakeCatalog(List.of(selected));
+        catalog.currentSerial = "replacement-token-serial";
+        FakePrompt prompt = new FakePrompt(true);
+        FakeSigningToken token = new FakeSigningToken(SIGNATURE);
+
+        new AgentApplication(catalog, (_, _, _) -> token,
+                _ -> Optional.of(selected), prompt,
+                (_, _, _) -> fail("Changed token must not be signed"))
+                .run();
+
+        assertEquals(1, catalog.serialReads);
+        assertEquals(1, prompt.confirmCalls);
+        assertEquals(0, token.signCalls);
+        assertTrue(token.closed);
+        assertEquals(List.of(
+                "The token in the selected slot has changed. Please select the certificate again."),
+                prompt.errors);
+    }
+
+    @Test
+    @SuppressWarnings("resource") // AgentApplication takes ownership of and closes the token.
+    void unreadableTokenSerialStopsSigning() throws Exception {
+        TokenCertificate selected = tokenCertificate(new TestCertificate());
+        FakeCatalog catalog = new FakeCatalog(List.of(selected));
+        catalog.serialReadFailure = new IOException("slot is unavailable");
+        FakePrompt prompt = new FakePrompt(true);
+        FakeSigningToken token = new FakeSigningToken(SIGNATURE);
+
+        new AgentApplication(catalog, (_, _, _) -> token,
+                _ -> Optional.of(selected), prompt,
+                (_, _, _) -> fail("Unverified token must not be signed"))
+                .run();
+
+        assertEquals(1, catalog.serialReads);
+        assertEquals(0, token.signCalls);
+        assertTrue(token.closed);
+        assertEquals(List.of(
+                "The selected token could not be verified. Please select the certificate again."),
+                prompt.errors);
+    }
+
     private static TokenCertificate tokenCertificate(X509Certificate certificate) {
         return new TokenCertificate("token.dll", 17L, "Test token", "serial",
                 "object-id", certificate, PinState.PIN_OK);
@@ -149,6 +197,9 @@ class AgentApplicationTest {
         private final List<TokenCertificate> certificates;
         private int findCalls;
         private int pinStateReads;
+        private int serialReads;
+        private String currentSerial = "serial";
+        private Exception serialReadFailure;
 
         private FakeCatalog(List<TokenCertificate> certificates) {
             this.certificates = certificates;
@@ -166,6 +217,15 @@ class AgentApplicationTest {
             assertEquals("token.dll", certificate.library());
             assertEquals(17L, certificate.slotId());
             return PinState.PIN_OK;
+        }
+
+        @Override
+        public String readTokenSerial(TokenCertificate certificate) throws Exception {
+            serialReads++;
+            assertEquals("token.dll", certificate.library());
+            assertEquals(17L, certificate.slotId());
+            if (serialReadFailure != null) throw serialReadFailure;
+            return currentSerial;
         }
     }
 
