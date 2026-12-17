@@ -51,6 +51,10 @@ public final class AgentApplication {
 
         TokenCertificate selected = selection.get();
         log.info("Selected certificate: {}", selected.certificate().getSubjectX500Principal());
+        if (!prompt.confirm(selected)) {
+            log.info("Signing cancelled");
+            return;
+        }
         PinStateReader pinStateReader = () -> certificateCatalog.readPinState(selected);
         try (SigningToken token = tokenFactory.open(
                 selected, prompt::pin, pinStateReader)) {
@@ -64,10 +68,6 @@ public final class AgentApplication {
     private void signRoundTrip(SigningToken token, TokenCertificate selected)
             throws GeneralSecurityException {
         X509Certificate certificate = selected.certificate();
-        if (!prompt.confirm(selected)) {
-            log.info("Signing cancelled");
-            return;
-        }
         byte[] data = "hello".getBytes(StandardCharsets.UTF_8);
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(data);
         if (!isSelectedTokenCurrent(selected)) return;

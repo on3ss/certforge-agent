@@ -104,23 +104,19 @@ class AgentApplicationTest {
     }
 
     @Test
-    @SuppressWarnings("resource") // AgentApplication takes ownership of and closes the token.
-    void declinedConfirmationClosesTokenWithoutSigning() throws Exception {
+    void declinedConfirmationDoesNotOpenToken() throws Exception {
         TokenCertificate selected = tokenCertificate(new TestCertificate());
         FakeCatalog catalog = new FakeCatalog(List.of(selected));
         FakePrompt prompt = new FakePrompt(false);
-        FakeSigningToken token = new FakeSigningToken(SIGNATURE);
         CertificateSelectionPrompt selection = _ -> Optional.of(selected);
 
-        new AgentApplication(catalog, (_, _, _) -> token,
+        new AgentApplication(catalog, (_, _, _) -> fail("Token must not be opened"),
                 selection, prompt,
                 (_, _, _) -> fail("Cancelled signing must not be verified"))
                 .run();
 
         assertEquals(1, prompt.confirmCalls);
-        assertEquals(0, token.signCalls);
         assertEquals(0, catalog.serialReads);
-        assertTrue(token.closed);
     }
 
     @Test
@@ -140,7 +136,7 @@ class AgentApplicationTest {
                 .run();
 
         assertEquals(List.of(failure.getMessage()), prompt.errors);
-        assertEquals(0, prompt.confirmCalls);
+        assertEquals(1, prompt.confirmCalls);
     }
 
     @Test
