@@ -16,8 +16,8 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.PublicKey;
 import java.security.Principal;
+import java.security.PublicKey;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Date;
@@ -29,9 +29,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AgentApplicationTest {
     private static final byte[] SIGNATURE = {3, 1, 4};
+    private static final String UNVERIFIED =
+            "The selected token could not be verified. Please select the certificate again.";
 
     @Test
-    @SuppressWarnings("resource") // AgentApplication takes ownership of and closes the token.
+    @SuppressWarnings("resource") // AgentApplication closes the token.
     void signsConfirmedCertificateAndVerifiesOriginalData() throws Exception {
         TestCertificate certificate = new TestCertificate();
         TokenCertificate selected = tokenCertificate(certificate);
@@ -63,14 +65,11 @@ class AgentApplicationTest {
             return Optional.of(selected);
         };
 
-        AgentApplication application = new AgentApplication(
-                catalog, factory, selection, prompt, verifier);
-
-        application.run();
+        new AgentApplication(catalog, factory, selection, prompt, verifier).run();
 
         assertEquals(1, catalog.findCalls);
-        assertEquals(1, catalog.pinStateReads);
-        assertEquals(1, catalog.serialReads);
+        assertEquals(2, catalog.pinStateReads);
+        assertEquals(2, catalog.serialReads);
         assertEquals(1, prompt.confirmCalls);
         assertEquals(0, prompt.errors.size());
         assertEquals(1, token.signCalls);
@@ -85,17 +84,14 @@ class AgentApplicationTest {
     void cancelledSelectionDoesNotOpenToken() throws Exception {
         FakeCatalog catalog = new FakeCatalog(List.of());
         FakePrompt prompt = new FakePrompt(true);
-        SigningTokenFactory factory = (_, _, _) -> {
-            fail("Token must not be opened after selection is cancelled");
-            return null;
-        };
         CertificateSelectionPrompt selection = certificates -> {
             assertTrue(certificates.isEmpty());
             return Optional.empty();
         };
 
-        new AgentApplication(catalog, factory, selection, prompt,
-                (_, _, _) -> fail("No signature should be verified"))
+        new AgentApplication(catalog, (_, _, _) -> fail("Token must not be opened"),
+                selection, prompt,
+                (_, _, _) -> fail("Nothing should be verified"))
                 .run();
 
         assertEquals(1, catalog.findCalls);
@@ -108,12 +104,8 @@ class AgentApplicationTest {
         TokenCertificate selected = tokenCertificate(new TestCertificate());
         FakeCatalog catalog = new FakeCatalog(List.of(selected));
         FakePrompt prompt = new FakePrompt(false);
-        CertificateSelectionPrompt selection = _ -> Optional.of(selected);
 
-        new AgentApplication(catalog, (_, _, _) -> fail("Token must not be opened"),
-                selection, prompt,
-                (_, _, _) -> fail("Cancelled signing must not be verified"))
-                .run();
+        run(catalog, prompt, selected);
 
         assertEquals(1, prompt.confirmCalls);
         assertEquals(0, catalog.serialReads);
@@ -127,12 +119,10 @@ class AgentApplicationTest {
         TokenAuthenticationException failure = new TokenAuthenticationException(
                 TokenAuthenticationException.Reason.WRONG_PIN,
                 "The PIN entered is incorrect.");
-        CertificateSelectionPrompt selection = _ -> Optional.of(selected);
 
-        new AgentApplication(catalog,
-                (_, _, _) -> { throw failure; },
-                selection, prompt,
-                (_, _, _) -> fail("Authentication failure must stop signing"))
+        new AgentApplication(catalog, (_, _, _) -> { throw failure; },
+                _ -> Optional.of(selected), prompt,
+                (_, _, _) -> fail("Nothing should be signed"))
                 .run();
 
         assertEquals(List.of(failure.getMessage()), prompt.errors);
@@ -140,48 +130,64 @@ class AgentApplicationTest {
     }
 
     @Test
-    @SuppressWarnings("resource") // AgentApplication takes ownership of and closes the token.
     void changedTokenSerialStopsSigning() throws Exception {
         TokenCertificate selected = tokenCertificate(new TestCertificate());
         FakeCatalog catalog = new FakeCatalog(List.of(selected));
         catalog.currentSerial = "replacement-token-serial";
         FakePrompt prompt = new FakePrompt(true);
-        FakeSigningToken token = new FakeSigningToken(SIGNATURE);
 
-        new AgentApplication(catalog, (_, _, _) -> token,
-                _ -> Optional.of(selected), prompt,
-                (_, _, _) -> fail("Changed token must not be signed"))
-                .run();
+        run(catalog, prompt, selected);
 
         assertEquals(1, catalog.serialReads);
-        assertEquals(1, prompt.confirmCalls);
-        assertEquals(0, token.signCalls);
-        assertTrue(token.closed);
         assertEquals(List.of(
-                "The token in the selected slot has changed. Please select the certificate again."),
+                        "The token in the selected slot has changed. Please select the certificate again."),
                 prompt.errors);
     }
 
     @Test
-    @SuppressWarnings("resource") // AgentApplication takes ownership of and closes the token.
     void unreadableTokenSerialStopsSigning() throws Exception {
         TokenCertificate selected = tokenCertificate(new TestCertificate());
         FakeCatalog catalog = new FakeCatalog(List.of(selected));
         catalog.serialReadFailure = new IOException("slot is unavailable");
         FakePrompt prompt = new FakePrompt(true);
-        FakeSigningToken token = new FakeSigningToken(SIGNATURE);
 
-        new AgentApplication(catalog, (_, _, _) -> token,
-                _ -> Optional.of(selected), prompt,
-                (_, _, _) -> fail("Unverified token must not be signed"))
-                .run();
+        run(catalog, prompt, selected);
 
         assertEquals(1, catalog.serialReads);
-        assertEquals(0, token.signCalls);
-        assertTrue(token.closed);
-        assertEquals(List.of(
-                "The selected token could not be verified. Please select the certificate again."),
-                prompt.errors);
+        assertEquals(List.of(UNVERIFIED), prompt.errors);
+    }
+
+    @Test
+    void lockedPinDoesNotOpenToken() throws Exception {
+        TokenCertificate selected = tokenCertificate(new TestCertificate());
+        FakeCatalog catalog = new FakeCatalog(List.of(selected));
+        catalog.pinState = PinState.PIN_LOCKED;
+        FakePrompt prompt = new FakePrompt(true);
+
+        run(catalog, prompt, selected);
+
+        assertEquals(List.of("The token pin is locked."), prompt.errors);
+    }
+
+    @Test
+    void declinedFinalAttemptDoesNotOpenToken() throws Exception {
+        TokenCertificate selected = tokenCertificate(new TestCertificate());
+        FakeCatalog catalog = new FakeCatalog(List.of(selected));
+        catalog.pinState = PinState.PIN_FINAL_TRY;
+        FakePrompt prompt = new FakePrompt(true);
+
+        run(catalog, prompt, selected);
+
+        assertEquals(List.of(), prompt.errors);
+    }
+
+    /** Runs the application in a scenario where the token must never be opened. */
+    private static void run(FakeCatalog catalog, FakePrompt prompt,
+                            TokenCertificate selected) throws Exception {
+        new AgentApplication(catalog, (_, _, _) -> fail("Token must not be opened"),
+                _ -> Optional.of(selected), prompt,
+                (_, _, _) -> fail("Nothing should be signed"))
+                .run();
     }
 
     private static TokenCertificate tokenCertificate(X509Certificate certificate) {
@@ -194,6 +200,7 @@ class AgentApplicationTest {
         private int findCalls;
         private int pinStateReads;
         private int serialReads;
+        private PinState pinState = PinState.PIN_OK;
         private String currentSerial = "serial";
         private Exception serialReadFailure;
 
@@ -212,7 +219,7 @@ class AgentApplicationTest {
             pinStateReads++;
             assertEquals("token.dll", certificate.library());
             assertEquals(17L, certificate.slotId());
-            return PinState.PIN_OK;
+            return pinState;
         }
 
         @Override
@@ -235,26 +242,13 @@ class AgentApplicationTest {
             this.confirmed = confirmed;
         }
 
-        @Override
-        public char[] pin() {
-            return pinValue.clone();
-        }
-
-        @Override
-        public boolean confirm(TokenCertificate certificate) {
+        @Override public char[] pin() { return pinValue.clone(); }
+        @Override public boolean confirm(TokenCertificate certificate) {
             confirmCalls++;
             return confirmed;
         }
-
-        @Override
-        public boolean confirmFinalPinAttempt(TokenCertificate certificate) {
-            return false;
-        }
-
-        @Override
-        public void showError(String message) {
-            errors.add(message);
-        }
+        @Override public boolean confirmFinalPinAttempt(TokenCertificate certificate) { return false; }
+        @Override public void showError(String message) { errors.add(message); }
     }
 
     private static final class FakeSigningToken implements SigningToken {
@@ -268,23 +262,14 @@ class AgentApplicationTest {
             this.signature = signature.clone();
         }
 
-        @Override
-        public List<X509Certificate> certificates() {
-            return List.of();
-        }
-
-        @Override
-        public byte[] sign(byte[] hash, X509Certificate certificate) {
+        @Override public List<X509Certificate> certificates() { return List.of(); }
+        @Override public byte[] sign(byte[] hash, X509Certificate certificate) {
             signCalls++;
             signedHash = hash.clone();
             signedCertificate = certificate;
             return signature.clone();
         }
-
-        @Override
-        public void close() {
-            closed = true;
-        }
+        @Override public void close() { closed = true; }
     }
 
     private static final class TestCertificate extends X509Certificate {

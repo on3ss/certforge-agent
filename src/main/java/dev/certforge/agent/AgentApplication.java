@@ -1,14 +1,9 @@
 package dev.certforge.agent;
 
 import dev.certforge.agent.crypto.SignatureVerification;
+import dev.certforge.agent.token.*;
 import dev.certforge.agent.ui.CertificateSelectionPrompt;
 import dev.certforge.agent.ui.UserPrompt;
-import dev.certforge.agent.token.PinStateReader;
-import dev.certforge.agent.token.SigningCertificateCatalog;
-import dev.certforge.agent.token.SigningToken;
-import dev.certforge.agent.token.SigningTokenFactory;
-import dev.certforge.agent.token.TokenCertificate;
-import dev.certforge.agent.token.TokenAuthenticationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,7 +14,9 @@ import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.Optional;
 
-/** Coordinates the certificate selection and signing use case. */
+/**
+ * Coordinates the certificate selection and signing use case.
+ */
 public final class AgentApplication {
     private static final Logger log = LoggerFactory.getLogger(AgentApplication.class);
     private final SigningCertificateCatalog certificateCatalog;
@@ -55,6 +52,9 @@ public final class AgentApplication {
             log.info("Signing cancelled");
             return;
         }
+        // Both checks happen before the PIN can reach the token.
+        if (!isSelectedTokenCurrent(selected)) return;
+        if (!isPinAttemptAllowed(selected)) return;
         PinStateReader pinStateReader = () -> certificateCatalog.readPinState(selected);
         try (SigningToken token = tokenFactory.open(
                 selected, prompt::pin, pinStateReader)) {
@@ -98,6 +98,24 @@ public final class AgentApplication {
             return true;
         } catch (Exception e) {
             log.warn("Unable to verify the selected token before signing", e);
+            prompt.showError("The selected token could not be verified. Please select the certificate again.");
+            return false;
+        }
+    }
+
+    private boolean isPinAttemptAllowed(TokenCertificate selected) {
+        try {
+            PinState pinState = certificateCatalog.readPinState(selected);
+            if (pinState == PinState.PIN_LOCKED) {
+                prompt.showError("The token pin is locked.");
+                return false;
+            }
+            if (pinState == PinState.PIN_FINAL_TRY) {
+                return prompt.confirmFinalPinAttempt(selected);
+            }
+            return true;
+        } catch (Exception e) {
+            log.warn("Unable to read the PIN state", e);
             prompt.showError("The selected token could not be verified. Please select the certificate again.");
             return false;
         }
