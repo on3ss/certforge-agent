@@ -13,7 +13,7 @@ Items marked **blocker** must be done before any release to real users.
 - [ ] **SEC-3** Overwrite PIN arrays with `Arrays.fill` once the token has used them.
 - [ ] **SEC-4** (blocker) The confirmation dialog shows what is being signed: requesting site, document name and a short hash. It currently shows only the certificate.
 - [ ] **SEC-5** Reject any digest that is not a known SHA-2 length, and allow only the intended algorithms.
-- [ ] **SEC-6** Re-check the token serial number at signing time, in case the slot ID changed after discovery.
+- [x] **SEC-6** Re-check the token serial number at signing time, in case the slot ID changed after discovery.
 - [ ] **SEC-7** Time out idle sessions and PIN dialogs; handle one signing request at a time.
 - [ ] **SEC-8** Log minimally: certificate subjects can contain personal names.
 - [ ] **SEC-9** (blocker) Remove development artifacts from releases: SoftHSM2 is never a default driver, and no dev PINs or `.dev/` folder are shipped.
