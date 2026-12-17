@@ -11,7 +11,7 @@ Items marked **blocker** must be done before any release to real users.
 - [x] **SEC-1** The PIN is typed only into the agent's own dialog and is never logged.
 - [x] **SEC-2** No automatic PIN retries; the token's retry state is read before asking for a PIN.
 - [ ] **SEC-3** Overwrite PIN arrays with `Arrays.fill` once the token has used them.
-- [ ] **SEC-4** (blocker) The confirmation dialog shows what is being signed: requesting site, document name and a short hash. It currently shows only the certificate.
+- [x] **SEC-4** (blocker) The confirmation dialog shows what is being signed: requesting site, document name and a short hash. It currently shows only the certificate.
 - [ ] **SEC-5** Reject any digest that is not a known SHA-2 length, and allow only the intended algorithms.
 - [x] **SEC-6** Re-check the token serial number at signing time, in case the slot ID changed after discovery.
 - [ ] **SEC-7** Time out idle sessions and PIN dialogs; handle one signing request at a time.
