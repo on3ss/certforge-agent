@@ -1,6 +1,7 @@
 
 package dev.certforge.agent.ui;
 
+import dev.certforge.agent.SigningRequest;
 import dev.certforge.agent.token.TokenCertificate;
 
 public interface UserPrompt {
@@ -15,7 +16,7 @@ public interface UserPrompt {
     /**
      * Confirms the selected signing certificate.
      */
-    boolean confirm(TokenCertificate certificate);
+    boolean confirm(TokenCertificate certificate, SigningRequest request);
 
     /**
      * Asks the user to confirm before using the final PIN attempt.

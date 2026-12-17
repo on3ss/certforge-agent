@@ -1,6 +1,7 @@
 
 package dev.certforge.agent.ui;
 
+import dev.certforge.agent.SigningRequest;
 import dev.certforge.agent.token.TokenCertificate;
 
 import java.util.ArrayList;
@@ -34,7 +35,7 @@ public class FakePrompt implements UserPrompt {
     }
 
     @Override
-    public boolean confirm(TokenCertificate certificate) {
+    public boolean confirm(TokenCertificate certificate, SigningRequest request) {
         return confirmed;
     }
 

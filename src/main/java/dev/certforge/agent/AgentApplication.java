@@ -52,7 +52,9 @@ public final class AgentApplication {
         byte[] data = "hello".getBytes(StandardCharsets.UTF_8);
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(data);
 
-        Optional<byte[]> signature = signingService.sign(selected, hash);
+        SigningRequest request = new SigningRequest("Local demo", "hello.txt", hash);
+
+        Optional<byte[]> signature = signingService.sign(selected, request);
         if (signature.isEmpty()) return;
 
         X509Certificate certificate = selected.certificate();

@@ -33,7 +33,8 @@ class AgentApplicationTest {
             "The selected token could not be verified. Please select the certificate again.";
 
     @Test
-    @SuppressWarnings("resource") // AgentApplication closes the token.
+    @SuppressWarnings("resource")
+        // AgentApplication closes the token.
     void signsConfirmedCertificateAndVerifiesOriginalData() throws Exception {
         TestCertificate certificate = new TestCertificate();
         TokenCertificate selected = tokenCertificate(certificate);
@@ -120,7 +121,9 @@ class AgentApplicationTest {
                 TokenAuthenticationException.Reason.WRONG_PIN,
                 "The PIN entered is incorrect.");
 
-        new AgentApplication(catalog, (_, _, _) -> { throw failure; },
+        new AgentApplication(catalog, (_, _, _) -> {
+            throw failure;
+        },
                 _ -> Optional.of(selected), prompt,
                 (_, _, _) -> fail("Nothing should be signed"))
                 .run();
@@ -181,7 +184,9 @@ class AgentApplicationTest {
         assertEquals(List.of(), prompt.errors);
     }
 
-    /** Runs the application in a scenario where the token must never be opened. */
+    /**
+     * Runs the application in a scenario where the token must never be opened.
+     */
     private static void run(FakeCatalog catalog, FakePrompt prompt,
                             TokenCertificate selected) throws Exception {
         new AgentApplication(catalog, (_, _, _) -> fail("Token must not be opened"),
@@ -242,13 +247,26 @@ class AgentApplicationTest {
             this.confirmed = confirmed;
         }
 
-        @Override public char[] pin() { return pinValue.clone(); }
-        @Override public boolean confirm(TokenCertificate certificate) {
+        @Override
+        public char[] pin() {
+            return pinValue.clone();
+        }
+
+        @Override
+        public boolean confirm(TokenCertificate certificate, SigningRequest request) {
             confirmCalls++;
             return confirmed;
         }
-        @Override public boolean confirmFinalPinAttempt(TokenCertificate certificate) { return false; }
-        @Override public void showError(String message) { errors.add(message); }
+
+        @Override
+        public boolean confirmFinalPinAttempt(TokenCertificate certificate) {
+            return false;
+        }
+
+        @Override
+        public void showError(String message) {
+            errors.add(message);
+        }
     }
 
     private static final class FakeSigningToken implements SigningToken {
@@ -262,46 +280,164 @@ class AgentApplicationTest {
             this.signature = signature.clone();
         }
 
-        @Override public List<X509Certificate> certificates() { return List.of(); }
-        @Override public byte[] sign(byte[] hash, X509Certificate certificate) {
+        @Override
+        public List<X509Certificate> certificates() {
+            return List.of();
+        }
+
+        @Override
+        public byte[] sign(byte[] hash, X509Certificate certificate) {
             signCalls++;
             signedHash = hash.clone();
             signedCertificate = certificate;
             return signature.clone();
         }
-        @Override public void close() { closed = true; }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
     }
 
     private static final class TestCertificate extends X509Certificate {
         private final X500Principal principal = new X500Principal("CN=Unit Test Signer");
 
-        @Override public void checkValidity() { }
-        @Override public void checkValidity(Date date) { }
-        @Override public int getVersion() { return 3; }
-        @Override public BigInteger getSerialNumber() { return BigInteger.ONE; }
-        @Override @Deprecated public Principal getIssuerDN() { return principal; }
-        @Override @Deprecated public Principal getSubjectDN() { return principal; }
-        @Override public X500Principal getIssuerX500Principal() { return principal; }
-        @Override public X500Principal getSubjectX500Principal() { return principal; }
-        @Override public Date getNotBefore() { return new Date(0); }
-        @Override public Date getNotAfter() { return new Date(Long.MAX_VALUE); }
-        @Override public byte[] getTBSCertificate() { return new byte[0]; }
-        @Override public byte[] getSignature() { return new byte[0]; }
-        @Override public String getSigAlgName() { return "none"; }
-        @Override public String getSigAlgOID() { return "0.0"; }
-        @Override public byte[] getSigAlgParams() { return null; }
-        @Override public boolean[] getIssuerUniqueID() { return null; }
-        @Override public boolean[] getSubjectUniqueID() { return null; }
-        @Override public boolean[] getKeyUsage() { return null; }
-        @Override public int getBasicConstraints() { return -1; }
-        @Override public boolean hasUnsupportedCriticalExtension() { return false; }
-        @Override public Set<String> getCriticalExtensionOIDs() { return Set.of(); }
-        @Override public Set<String> getNonCriticalExtensionOIDs() { return Set.of(); }
-        @Override public byte[] getExtensionValue(String oid) { return null; }
-        @Override public byte[] getEncoded() { return new byte[0]; }
-        @Override public void verify(PublicKey key) { }
-        @Override public void verify(PublicKey key, String sigProvider) { }
-        @Override public String toString() { return principal.toString(); }
-        @Override public PublicKey getPublicKey() { return null; }
+        @Override
+        public void checkValidity() {
+        }
+
+        @Override
+        public void checkValidity(Date date) {
+        }
+
+        @Override
+        public int getVersion() {
+            return 3;
+        }
+
+        @Override
+        public BigInteger getSerialNumber() {
+            return BigInteger.ONE;
+        }
+
+        @Override
+        @Deprecated
+        public Principal getIssuerDN() {
+            return principal;
+        }
+
+        @Override
+        @Deprecated
+        public Principal getSubjectDN() {
+            return principal;
+        }
+
+        @Override
+        public X500Principal getIssuerX500Principal() {
+            return principal;
+        }
+
+        @Override
+        public X500Principal getSubjectX500Principal() {
+            return principal;
+        }
+
+        @Override
+        public Date getNotBefore() {
+            return new Date(0);
+        }
+
+        @Override
+        public Date getNotAfter() {
+            return new Date(Long.MAX_VALUE);
+        }
+
+        @Override
+        public byte[] getTBSCertificate() {
+            return new byte[0];
+        }
+
+        @Override
+        public byte[] getSignature() {
+            return new byte[0];
+        }
+
+        @Override
+        public String getSigAlgName() {
+            return "none";
+        }
+
+        @Override
+        public String getSigAlgOID() {
+            return "0.0";
+        }
+
+        @Override
+        public byte[] getSigAlgParams() {
+            return null;
+        }
+
+        @Override
+        public boolean[] getIssuerUniqueID() {
+            return null;
+        }
+
+        @Override
+        public boolean[] getSubjectUniqueID() {
+            return null;
+        }
+
+        @Override
+        public boolean[] getKeyUsage() {
+            return null;
+        }
+
+        @Override
+        public int getBasicConstraints() {
+            return -1;
+        }
+
+        @Override
+        public boolean hasUnsupportedCriticalExtension() {
+            return false;
+        }
+
+        @Override
+        public Set<String> getCriticalExtensionOIDs() {
+            return Set.of();
+        }
+
+        @Override
+        public Set<String> getNonCriticalExtensionOIDs() {
+            return Set.of();
+        }
+
+        @Override
+        public byte[] getExtensionValue(String oid) {
+            return null;
+        }
+
+        @Override
+        public byte[] getEncoded() {
+            return new byte[0];
+        }
+
+        @Override
+        public void verify(PublicKey key) {
+        }
+
+        @Override
+        public void verify(PublicKey key, String sigProvider) {
+        }
+
+        @Override
+        public String toString() {
+            return principal.toString();
+        }
+
+        @Override
+        public PublicKey getPublicKey() {
+            return null;
+        }
     }
 }

@@ -20,8 +20,8 @@ public final class SigningService {
         this.prompt = prompt;
     }
 
-    public Optional<byte[]> sign(TokenCertificate selected, byte[] hash) {
-        if (!prompt.confirm(selected)) {
+    public Optional<byte[]> sign(TokenCertificate selected, SigningRequest request) {
+        if (!prompt.confirm(selected, request)) {
             log.info("Signing cancelled");
             return Optional.empty();
         }
@@ -32,7 +32,7 @@ public final class SigningService {
         try (SigningToken token = tokenFactory.open(
                 selected, prompt::pin, pinStateReader)) {
             if (!isSelectedTokenCurrent(selected)) return Optional.empty();
-            byte[] signature = token.sign(hash, selected.certificate());
+            byte[] signature = token.sign(request.digest(), selected.certificate());
             return Optional.of(signature);
         } catch (TokenAuthenticationException e) {
             log.warn("Token authentication failed: {}", e.getMessage());

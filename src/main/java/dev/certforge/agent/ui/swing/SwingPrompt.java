@@ -1,5 +1,6 @@
 package dev.certforge.agent.ui.swing;
 
+import dev.certforge.agent.SigningRequest;
 import dev.certforge.agent.ui.UserPrompt;
 import dev.certforge.agent.token.TokenCertificate;
 
@@ -11,6 +12,7 @@ import java.security.cert.CertificateNotYetValidException;
 import java.security.cert.X509Certificate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
 
 public class SwingPrompt implements UserPrompt {
 
@@ -26,11 +28,11 @@ public class SwingPrompt implements UserPrompt {
     }
 
     @Override
-    public boolean confirm(TokenCertificate token) {
-        return SwingUi.call(() -> showConfirmation(token));
+    public boolean confirm(TokenCertificate token, SigningRequest request) {
+        return SwingUi.call(() -> showConfirmation(token, request));
     }
 
-    private boolean showConfirmation(TokenCertificate token) {
+    private boolean showConfirmation(TokenCertificate token, SigningRequest request) {
 
         X509Certificate certificate = token.certificate();
 
@@ -49,10 +51,15 @@ public class SwingPrompt implements UserPrompt {
         // Header
         JLabel title = new JLabel("Review and sign");
         title.setFont(FontManager.semiBold(SwingDesignSystem.FONT_TITLE));
+        String shortHash = HexFormat.of().formatHex(request.digest(), 0, 8);
+        JLabel description = new JLabel("<html>"
+                + escapeHtml(request.origin()) + " asks you to sign<br><b>"
+                + escapeHtml(request.documentName()) + "</b><br>Digest: "
+                + shortHash + "</html>");
 
-        JLabel description = new JLabel(
-                "Confirm that this is the identity you want to use."
-        );
+//        JLabel description = new JLabel(
+//                "Confirm that this is the identity you want to use."
+//        );
         description.setFont(FontManager.regular(SwingDesignSystem.FONT_BODY));
 
         JPanel header = new JPanel(
