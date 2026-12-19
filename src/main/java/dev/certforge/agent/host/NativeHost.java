@@ -1,8 +1,14 @@
 package dev.certforge.agent.host;
 
-import dev.certforge.agent.token.SigningCertificateCatalog;
-import dev.certforge.agent.token.TokenCertificate;
+import dev.certforge.agent.Signer;
+import dev.certforge.agent.SigningRequest;
+import dev.certforge.agent.SigningService;
+import dev.certforge.agent.config.DefaultLibraryConfig;
+import dev.certforge.agent.token.*;
 import dev.certforge.agent.ui.CertificateSelectionPrompt;
+import dev.certforge.agent.ui.swing.CertForgeTheme;
+import dev.certforge.agent.ui.swing.SwingCertificateSelectionPrompt;
+import dev.certforge.agent.ui.swing.SwingPrompt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -13,9 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.Base64;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 public final class NativeHost {
     private static final Logger log = LoggerFactory.getLogger(NativeHost.class);
@@ -25,22 +29,28 @@ public final class NativeHost {
 
     private final SigningCertificateCatalog catalog;
     private final CertificateSelectionPrompt prompt;
+    private final Signer signer;
 
     private static final ObjectMapper mapper = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
 
-    public NativeHost(SigningCertificateCatalog catalog, CertificateSelectionPrompt prompt) {
+    public NativeHost(SigningCertificateCatalog catalog, CertificateSelectionPrompt prompt, Signer signer) {
         this.catalog = catalog;
         this.prompt = prompt;
+        this.signer = signer;
     }
 
-    static void main(String[] args) throws IOException {
+    static void main(String[] args) throws Exception {
         InputStream in = System.in;
         OutputStream out = System.out;
-        System.setOut(System.err);   // anything that prints to "stdout" now goes to stderr
-        // TODO: wire in 3f
-//        new NativeHost().run(in, out);
+        System.setOut(System.err);
+
+        CertForgeTheme.initialize();
+        var prompt = new SwingPrompt();
+        var catalog = new ConfiguredCertificateCatalog(new DefaultLibraryConfig(), new Pkcs11Discovery());
+        var signer = new SigningService(catalog, new DssSigningTokenFactory(), prompt);
+        new NativeHost(catalog, new SwingCertificateSelectionPrompt(), signer).run(in, out);
     }
 
     byte[] handle(byte[] message) {
@@ -59,6 +69,7 @@ public final class NativeHost {
             case "status" ->
                     mapper.writeValueAsBytes(new StatusResponse(request.id(), true, AGENT_VERSION, PROTOCOL_VERSION));
             case "getSigningCertificate" -> getSigningCertificate(request);
+            case "sign" -> sign(request);
             default -> error(request.id(), "UNKNOWN_COMMAND");
         };
     }
@@ -92,6 +103,52 @@ public final class NativeHost {
         } catch (Exception e) {
             log.warn("getSigningCertificate failed", e);
             return error(request.id(), "INTERNAL_ERROR");
+        }
+    }
+
+    private static byte[] decodeBase64(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return Base64.getDecoder().decode(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private byte[] sign(Request request) {
+        String id = request.id();
+
+        if (request.origin() == null || request.origin().isBlank()
+                || request.documentName() == null || request.documentName().isBlank()
+                || request.documentName().length() > 255
+                || !"SHA-256".equals(request.hashFunction())) {
+            return error(id, "BAD_REQUEST");
+        }
+        byte[] digest = decodeBase64(request.hash());
+        byte[] wanted = decodeBase64(request.certificate());
+        if (digest == null || digest.length != 32 || wanted == null) {
+            return error(id, "BAD_REQUEST");
+        }
+
+        try {
+            TokenCertificate match = null;
+            for (TokenCertificate candidate : catalog.findAll()) {
+                if (Arrays.equals(candidate.certificate().getEncoded(), wanted)) {
+                    match = candidate;
+                    break;
+                }
+            }
+            if (match == null) return error(id, "CERTIFICATE_NOT_FOUND");
+
+            Optional<byte[]> signature = signer.sign(match,
+                    new SigningRequest(request.origin(), request.documentName(), digest));
+            if (signature.isEmpty()) return error(id, "NOT_SIGNED");
+
+            return mapper.writeValueAsBytes(new SignResponse(id, true,
+                    Base64.getEncoder().encodeToString(signature.get())));
+        } catch (Exception e) {
+            log.warn("sign failed", e);
+            return error(id, "INTERNAL_ERROR");
         }
     }
 }

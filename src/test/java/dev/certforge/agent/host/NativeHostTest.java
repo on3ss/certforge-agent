@@ -1,5 +1,7 @@
 package dev.certforge.agent.host;
 
+import dev.certforge.agent.Signer;
+import dev.certforge.agent.SigningRequest;
 import dev.certforge.agent.TestCertificate;
 import dev.certforge.agent.token.PinState;
 import dev.certforge.agent.token.SigningCertificateCatalog;
@@ -15,33 +17,30 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeHostTest {
-    private NativeHost host(List<TokenCertificate> certs, CertificateSelectionPrompt selection) {
-        return new NativeHost(new SigningCertificateCatalog() {
-            @Override
-            public List<TokenCertificate> findAll() {
-                return certs;
-            }
+    private static final String GET_CERT =
+            "{\"id\":\"7\",\"command\":\"getSigningCertificate\",\"origin\":\"https://app.example.com\"}";
+    private static final String SIGN = "{\"id\":\"9\",\"command\":\"sign\","
+            + "\"origin\":\"https://app.example.com\",\"certificate\":\"AQID\","
+            + "\"hashFunction\":\"SHA-256\",\"hash\":\"%s\",\"documentName\":\"contract.pdf\"}";
+    private static final String HASH_32 = Base64.getEncoder().encodeToString(new byte[32]);
 
-            @Override
-            public PinState readPinState(TokenCertificate c) {
-                throw new UnsupportedOperationException();
-            }
+    /**
+     * For tests where signing must never be reached.
+     */
+    private static final Signer NO_SIGNER = (_, _) -> fail("Signing must not be called");
 
-            @Override
-            public String readTokenSerial(TokenCertificate c) {
-                throw new UnsupportedOperationException();
-            }
-        }, selection);
-    }
-
-    private final NativeHost host = host(List.of(), _ -> Optional.empty());
     private final ObjectMapper mapper = new ObjectMapper();
+    private final NativeHost host = host(List.of(), _ -> Optional.empty());
+
+    // ---- protocol basics ----
 
     @Test
     void statusReturnsVersions() throws Exception {
@@ -79,9 +78,7 @@ class NativeHostTest {
         assertEquals("BAD_REQUEST", call("null").get("error").asText());
     }
 
-    private JsonNode call(String json) throws Exception {
-        return mapper.readTree(host.handle(json.getBytes(StandardCharsets.UTF_8)));
-    }
+    // ---- message loop ----
 
     @Test
     void answersEachRequestInOrderUntilEndOfStream() throws Exception {
@@ -106,6 +103,8 @@ class NativeHostTest {
         assertThrows(IOException.class, () -> host.run(in, out));
         assertEquals(0, out.size());
     }
+
+    // ---- getSigningCertificate ----
 
     @Test
     void returnsOnlyTheCertificateForTheSelection() throws Exception {
@@ -142,12 +141,97 @@ class NativeHostTest {
         assertEquals("BAD_REQUEST", r.get("error").asText());
     }
 
+    // ---- sign ----
+
+    @Test
+    void signHandsTheApprovedRequestToTheSigner() throws Exception {
+        List<SigningRequest> seen = new ArrayList<>();
+        NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"),
+                (_, request) -> {
+                    seen.add(request);
+                    return Optional.of(new byte[]{9, 9});
+                });
+
+        JsonNode r = call(h, SIGN.formatted(HASH_32));
+
+        assertTrue(r.get("ok").asBoolean());
+        assertEquals("CQk=", r.get("signature").asText());      // Base64 of {9,9}
+        assertEquals(1, seen.size());
+        assertEquals("https://app.example.com", seen.getFirst().origin());
+        assertEquals("contract.pdf", seen.getFirst().documentName());
+        assertArrayEquals(new byte[32], seen.getFirst().digest());
+    }
+
+    @Test
+    void certificateNotOnTheTokenIsRejected() throws Exception {
+        NativeHost h = host(List.of(), _ -> fail("No dialog expected"));
+        assertEquals("CERTIFICATE_NOT_FOUND",
+                call(h, SIGN.formatted(HASH_32)).get("error").asText());
+    }
+
+    @Test
+    void shortDigestIsRejected() throws Exception {
+        String hash31 = Base64.getEncoder().encodeToString(new byte[31]);
+        NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"));
+        assertEquals("BAD_REQUEST", call(h, SIGN.formatted(hash31)).get("error").asText());
+    }
+
+    @Test
+    void otherHashFunctionsAreRejected() throws Exception {
+        NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"));
+        String sha1 = SIGN.formatted(HASH_32).replace("SHA-256", "SHA-1");
+        assertEquals("BAD_REQUEST", call(h, sha1).get("error").asText());
+    }
+
+    @Test
+    void missingFieldsAreRejectedNotCrashed() throws Exception {
+        NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"));
+        JsonNode r = call(h, "{\"id\":\"9\",\"command\":\"sign\","
+                + "\"origin\":\"https://app.example.com\",\"hashFunction\":\"SHA-256\","
+                + "\"documentName\":\"contract.pdf\"}");        // no hash, no certificate
+        assertEquals("BAD_REQUEST", r.get("error").asText());
+    }
+
+    @Test
+    void stoppedSigningIsReported() throws Exception {
+        NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"),
+                (_, _) -> Optional.empty());
+        assertEquals("NOT_SIGNED", call(h, SIGN.formatted(HASH_32)).get("error").asText());
+    }
+
+    // ---- helpers ----
+
+    private NativeHost host(List<TokenCertificate> certs, CertificateSelectionPrompt selection) {
+        return host(certs, selection, NO_SIGNER);
+    }
+
+    private NativeHost host(List<TokenCertificate> certs, CertificateSelectionPrompt selection,
+                            Signer signer) {
+        return new NativeHost(new SigningCertificateCatalog() {
+            @Override
+            public List<TokenCertificate> findAll() {
+                return certs;
+            }
+
+            @Override
+            public PinState readPinState(TokenCertificate c) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public String readTokenSerial(TokenCertificate c) {
+                throw new UnsupportedOperationException();
+            }
+        }, selection, signer);
+    }
+
+    private JsonNode call(String json) throws Exception {
+        return call(host, json);
+    }
+
     private JsonNode call(NativeHost h, String json) throws Exception {
         return mapper.readTree(h.handle(json.getBytes(StandardCharsets.UTF_8)));
     }
-
-    private static final String GET_CERT =
-            "{\"id\":\"7\",\"command\":\"getSigningCertificate\",\"origin\":\"https://app.example.com\"}";
 
     private static TokenCertificate tokenCert() {
         return new TokenCertificate("token.dll", 17L, "Test token", "serial",

@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Optional;
 
-public final class SigningService {
+public final class SigningService implements Signer {
     private static final Logger log = LoggerFactory.getLogger(SigningService.class);
     private final SigningCertificateCatalog certificateCatalog;
     private final SigningTokenFactory tokenFactory;
@@ -20,6 +20,7 @@ public final class SigningService {
         this.prompt = prompt;
     }
 
+    @Override
     public Optional<byte[]> sign(TokenCertificate selected, SigningRequest request) {
         if (!prompt.confirm(selected, request)) {
             log.info("Signing cancelled");
