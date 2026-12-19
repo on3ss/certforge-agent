@@ -1,7 +1,6 @@
 package dev.certforge.agent;
 
 import dev.certforge.agent.crypto.SignatureVerification;
-import dev.certforge.agent.crypto.SignatureVerifier;
 import dev.certforge.agent.token.*;
 import dev.certforge.agent.ui.CertificateSelectionPrompt;
 import dev.certforge.agent.ui.UserPrompt;
@@ -53,15 +52,17 @@ public final class AgentApplication {
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(data);
 
         SigningRequest request = new SigningRequest("Local demo", "hello.txt", hash);
-
-        Optional<byte[]> signature = signingService.sign(selected, request);
-        if (signature.isEmpty()) return;
-
         X509Certificate certificate = selected.certificate();
-        if (verifier.verify(data, signature.get(), certificate.getPublicKey())) {
-            log.info("{} -> valid", certificate.getSubjectX500Principal());
-        } else {
-            log.warn("{} -> INVALID", certificate.getSubjectX500Principal());
+
+        switch (signingService.sign(selected, request)) {
+            case SignOutcome.Signed s -> {
+                if (verifier.verify(data, s.signature(), certificate.getPublicKey())) {
+                    log.info("{} -> valid", certificate.getSubjectX500Principal());
+                } else {
+                    log.warn("{} -> INVALID", certificate.getSubjectX500Principal());
+                }
+            }
+            case SignOutcome.Failed f -> log.warn("Signing stopped: {}", f.reason());
         }
     }
 }

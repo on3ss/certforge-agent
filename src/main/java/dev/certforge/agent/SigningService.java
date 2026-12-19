@@ -21,24 +21,24 @@ public final class SigningService implements Signer {
     }
 
     @Override
-    public Optional<byte[]> sign(TokenCertificate selected, SigningRequest request) {
+    public SignOutcome sign(TokenCertificate selected, SigningRequest request) {
         if (!prompt.confirm(selected, request)) {
             log.info("Signing cancelled");
-            return Optional.empty();
+            return new SignOutcome.Failed(SignFailure.USER_CANCELLED);
         }
         // Both checks happen before the PIN can reach the token.
-        if (!isSelectedTokenCurrent(selected)) return Optional.empty();
-        if (!isPinAttemptAllowed(selected)) return Optional.empty();
+        if (!isSelectedTokenCurrent(selected)) return new SignOutcome.Failed(SignFailure.TOKEN_CHANGED);
+        if (!isPinAttemptAllowed(selected)) return new SignOutcome.Failed(SignFailure.PIN_LOCKED);
         PinStateReader pinStateReader = () -> certificateCatalog.readPinState(selected);
         try (SigningToken token = tokenFactory.open(
                 selected, prompt::pin, pinStateReader)) {
-            if (!isSelectedTokenCurrent(selected)) return Optional.empty();
+            if (!isSelectedTokenCurrent(selected)) return new SignOutcome.Failed(SignFailure.TOKEN_CHANGED);
             byte[] signature = token.sign(request.digest(), selected.certificate());
-            return Optional.of(signature);
+            return new SignOutcome.Signed(signature);
         } catch (TokenAuthenticationException e) {
             log.warn("Token authentication failed: {}", e.getMessage());
             prompt.showError(e.getMessage());
-            return Optional.empty();
+            return new SignOutcome.Failed(SignFailure.WRONG_PIN);
         }
     }
 

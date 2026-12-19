@@ -1,5 +1,6 @@
 package dev.certforge.agent.host;
 
+import dev.certforge.agent.SignOutcome;
 import dev.certforge.agent.Signer;
 import dev.certforge.agent.SigningRequest;
 import dev.certforge.agent.SigningService;
@@ -140,12 +141,11 @@ public final class NativeHost {
             }
             if (match == null) return error(id, "CERTIFICATE_NOT_FOUND");
 
-            Optional<byte[]> signature = signer.sign(match,
-                    new SigningRequest(request.origin(), request.documentName(), digest));
-            if (signature.isEmpty()) return error(id, "NOT_SIGNED");
-
-            return mapper.writeValueAsBytes(new SignResponse(id, true,
-                    Base64.getEncoder().encodeToString(signature.get())));
+            return switch (signer.sign(match, new SigningRequest(request.origin(), request.documentName(), digest))) {
+                case SignOutcome.Signed s -> mapper.writeValueAsBytes(
+                        new SignResponse(id, true, Base64.getEncoder().encodeToString(s.signature())));
+                case SignOutcome.Failed f -> error(id, f.reason().name());
+            };
         } catch (Exception e) {
             log.warn("sign failed", e);
             return error(id, "INTERNAL_ERROR");

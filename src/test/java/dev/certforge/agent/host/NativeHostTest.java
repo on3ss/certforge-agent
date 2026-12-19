@@ -1,8 +1,6 @@
 package dev.certforge.agent.host;
 
-import dev.certforge.agent.Signer;
-import dev.certforge.agent.SigningRequest;
-import dev.certforge.agent.TestCertificate;
+import dev.certforge.agent.*;
 import dev.certforge.agent.token.PinState;
 import dev.certforge.agent.token.SigningCertificateCatalog;
 import dev.certforge.agent.token.TokenCertificate;
@@ -149,7 +147,7 @@ class NativeHostTest {
         NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"),
                 (_, request) -> {
                     seen.add(request);
-                    return Optional.of(new byte[]{9, 9});
+                    return new SignOutcome.Signed(new byte[]{9, 9});
                 });
 
         JsonNode r = call(h, SIGN.formatted(HASH_32));
@@ -193,10 +191,28 @@ class NativeHostTest {
     }
 
     @Test
-    void stoppedSigningIsReported() throws Exception {
+    void cancelledSigningIsReportedWithItsReason() throws Exception {
         NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"),
-                (_, _) -> Optional.empty());
-        assertEquals("NOT_SIGNED", call(h, SIGN.formatted(HASH_32)).get("error").asText());
+                (_, _) -> new SignOutcome.Failed(SignFailure.USER_CANCELLED));
+        JsonNode r = call(h, SIGN.formatted(HASH_32));
+        assertFalse(r.get("ok").asBoolean());
+        assertEquals("USER_CANCELLED", r.get("error").asText());
+    }
+
+    @Test
+    void lockedTokenIsReportedWithItsReason() throws Exception {
+        NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"),
+                (_, _) -> new SignOutcome.Failed(SignFailure.PIN_LOCKED));
+        assertEquals("PIN_LOCKED", call(h, SIGN.formatted(HASH_32)).get("error").asText());
+    }
+
+    @Test
+    void everyFailureReasonReachesThePageUnderItsOwnName() throws Exception {
+        for (SignFailure reason : SignFailure.values()) {
+            NativeHost h = host(List.of(tokenCert()), _ -> fail("No dialog expected"),
+                    (_, _) -> new SignOutcome.Failed(reason));
+            assertEquals(reason.name(), call(h, SIGN.formatted(HASH_32)).get("error").asText());
+        }
     }
 
     // ---- helpers ----
